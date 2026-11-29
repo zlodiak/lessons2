@@ -1,0 +1,701 @@
+какой результат будет выведен в консоль?
+
+-----
+
+// undefined
+
+
+'use strict';
+
+const obj = {
+  a: 10,
+  inner: function () {
+    console.log('inner', this);
+  },
+};
+
+const inner = obj.inner;
+inner();
+
+-----------
+// window
+
+
+const obj = {
+  a: 10,
+  inner: function () {
+    console.log('inner', this);
+  },
+};
+
+const inner = obj.inner;
+inner();
+
+-----------
+а так? почему?
+
+// window
+// несмотря на то что режим строгий, стрелочная функция имеет конткстром window
+
+
+'use strict';
+
+const obj = {
+  a: 10,
+  inner: () => {
+    console.log('inner', this);
+  },
+};
+
+const inner = obj.inner;
+inner();
+
+
+----------
+
+// window
+
+const obj = {
+  a: 10,
+  inner: () => {
+    console.log('inner', this);
+  },
+};
+
+const inner = obj.inner;
+inner();
+
+----
+
+в строгом режиме this = undefined
+в нестрогом режиме this = window
+
+=======================================
+какой будет вывод в консоль?
+// Our Group: John
+// Our Group: Alice
+
+let group = {
+  title: 'Our Group',
+  students: ['John', 'Alice'],
+
+  showList() {
+    this.students.forEach((student) => {
+      console.log(this.title + ': ' + student);
+    });
+  },
+};
+
+group.showList();
+
+
+--------------
+а так?
+// undefined: John
+// undefined: Alice
+
+// потому что функция запускается в глобальном контексте, в котором нет title
+// исправляется добавлением в глобальную область видимости let title ='Our Group'
+
+
+let group = {
+  title: 'Our Group',
+  students: ['John', 'Alice'],
+
+  showList() {
+    this.students.forEach(function (student) {
+      console.log(this.title + ': ' + student);
+    });
+  },
+};
+
+group.showList();
+
+
+
+=======================================
+какой будет вывод в косоль?
+// 1 2 3 4
+
+console.log(1);
+const p = new Promise((resolve, reject) => {
+  console.log(2);
+  resolve('resolve!');	// reject('reject!');
+  console.log(3);
+});
+console.log(4);
+
+----------
+а так?
+// 1 2 3 4 6 5
+
+
+console.log(1);
+const p = new Promise((resolve, reject) => {
+  console.log(2);
+  resolve('resolve!'); // reject('reject!');
+  console.log(3);
+});
+console.log(4);
+p.then((res) => console.log(5));
+console.log(6);
+
+
+=======================================
+какой будет вывод в консоль?
+// 222
+
+function A() {
+  this.qwe = 222;
+}
+A.prototype.qwe = 111;
+const a = new A();
+console.log(a.qwe);
+
+
+=======================================
+какой будет вывод в консоль? 
+// true
+
+const a = { name: 'Joe Bloggs' };
+const b = Object.assign(a, { age: 27 });
+console.log(a === b); 
+
+
+=======================================
+какой будет вывод в консоль?
+// 1 2 4 value 3
+
+const f = async function () {
+  console.log(2);
+  const value = await Promise.resolve('value');
+  console.log(value);
+  console.log(3);
+};
+
+console.log(1);
+f();
+console.log(4);
+
+
+-------
+а так?
+// 1 3 2 value
+
+
+const f = async function () {
+  console.log(3);
+  return await Promise.resolve('value');
+  console.log(4);
+};
+
+console.log(1);
+f().then(
+  (s) => console.log(s),
+  (e) => console.log('error')
+);
+console.log(2);
+
+------
+а так?
+// 1 3 2 4 undefined
+
+const f = async function () {
+  console.log(3);
+  await Promise.resolve('value');
+  console.log(4);
+};
+
+console.log(1);
+f().then(
+  (s) => console.log(s),
+  (e) => console.log('error')
+);
+console.log(2);
+
+
+=======================================
+какой будет вывод в консоль после клика по самому внутреннему элементу??
+
+<style>
+  div {
+    padding: 50px;
+    background-color: rgba(255, 0, 0, 0.2);
+  }
+</style>
+
+<div id="d3">
+  DIV3
+  <div id="d2">
+    DIV 2
+    <div id="d1">DIV 1</div>
+  </div>
+</div>
+
+<script>
+  const el1 = document.getElementById('d1');
+  const el2 = document.getElementById('d2');
+  const el3 = document.getElementById('d3');
+
+  el1.addEventListener('click', (e) => {
+    console.log('div1 was clicked'); 
+  });
+
+  el2.addEventListener('click', (e) => {
+    e.stopPropagation();
+    console.log('div2 was clicked'); 
+  });
+
+  el3.addEventListener('click', (e) => {
+    console.log('div3 was clicked'); 
+  });
+</script>
+
+ответ:
+  // div1 was clicked
+  // div2 was clicked
+
+
+=======================================
+console.log(1);
+  
+setTimeout(() => {
+  console.log(2);
+  setTimeout(() => {
+    console.log(13);
+  }, 0);
+  const p = Promise.resolve(12)
+    .then((d) => {
+      let a = 100; 
+      console.log(d);
+      setTimeout(() => {
+        a = a + d;
+        console.log(a);
+      }, 0);
+      return new Promise((rs) => {
+        console.log(a);
+        rs(a - 10);
+      });
+    })
+    .then((d) => {
+      console.log(d);
+    });
+  console.log(4);
+}, 1000);
+  
+for (var i = 77; i <= 79; i++) {
+  setTimeout(() => {
+    console.log(i);
+  }, 0);
+}
+console.log(6)
+
+
+// 1 6 80 80 80 2 4 12 100 90 13 112
+
+=======================================
+function start() {
+  const promise = new Promise((resolve, reject) => {
+    a += 50
+    console.log(a)
+    resolve(a)
+  })
+  .catch((e) => {
+    return a
+  })
+
+
+
+  promise.then(res => {
+    const value = res + 5
+    console.log(value)
+    return value
+  })
+  
+  setTimeout(() => {
+    console.log(++a)
+  })  
+
+  let a = 1
+}
+
+start()
+
+// (сначала ошибка ReferenceError, промис rejected)
+// 2
+
+=======================================
+setTimeout(() => console.log('t'), 0);
+
+Promise.resolve()
+  .then(() => console.log('p1'))
+  .then(() => console.log('p2'));
+
+Promise.resolve().then(() => console.log('p3'));
+
+console.log('sync');
+
+
+// sync
+// p1
+// p3
+// p2
+// t
+
+=======================================
+async function main() {
+  for (let i = 0; i < 3; i++) {
+    await null;
+    console.log(i);
+  }
+}
+
+console.log('start');
+main();
+console.log('end');
+
+
+// start
+// end
+// 0
+// 1
+// 2
+
+// Оператор await принимает любое значение. Если это не промис, движок JavaScript автоматически оборачивает его в успешно выполненный промис (в данном случае Promise.resolve(null)).
+
+=======================================
+
+const obj = { a: 1 };
+console.log(obj);
+obj.a = 2;
+
+// в консоли браузера будет вывод 2 потому что браузер выводит ссылку на объект причём делает это после выполнения всех задач очереди
+
+=======================================
+
+async function async1() {
+  console.log('async1 start');
+  await async2();
+  console.log('async1 end');
+}
+
+async function async2() {
+  console.log('async2');
+}
+
+console.log('script start');
+
+setTimeout(() => console.log('setTimeout'), 0);
+
+async1();
+
+new Promise((resolve) => {
+  console.log('promise1');
+  resolve();
+}).then(() => console.log('promise2'));
+
+console.log('script end');
+
+
+
+// script start
+// async1 start
+// async2
+// promise1
+// script end
+// async1 end
+// promise2
+// setTimeout
+
+// await приостанавливает выполнение функции async1 и немедленно передает управление в очередь микрозадач, которая отрабатывает до продолжения синхронного кода.
+// Важный момент: всё, что идет после await (в данном случае console.log('async1 end')), регистрируется как микрозадача. Она будет выполнена после завершения текущего синхронного кода, но до макрозадач.
+
+
+=======================================
+Promise.resolve()
+  .then(() => console.log(1))
+  .then(() => console.log(2))
+  .then(() => console.log(3));
+
+Promise.resolve()
+  .then(() => console.log(4))
+  .then(() => console.log(5));
+
+
+// 1 4 2 5 3
+
+// Каждая цепочка .then() продвигается на один шаг за раз. Следующий .then() в цепочке не сработает, пока не выполнится предыдущий
+
+
+если нужно гаранитровать порядок по возрастанию, то:
+
+Promise.resolve()
+  .then(() => console.log(1))
+  .then(() => console.log(2))
+  .then(() => console.log(3));
+
+setTimeout(() => {
+  Promise.resolve()
+    .then(() => console.log(4))
+    .then(() => console.log(5));
+}, 0);
+
+// 1, 2, 3, 4, 5
+
+
+
+
+
+=======================================
+console.log('start');
+
+setTimeout(() => console.log('timeout'), 0);
+
+Promise.resolve()
+  .then(() => {
+    console.log('then1');
+    return Promise.resolve();
+  })
+  .then(() => console.log('then2'))
+  .then(() => console.log('then3'));
+
+Promise.resolve().then(() => console.log('parallel'));
+
+console.log('end');
+
+// start end then1 parallel then2 then3 timeout
+
+Если колбэк .then возвращает обычное значение (return 5) — следующий .then планируется немедленно, одной микрозадачей.
+
+Если колбэк возвращает промис (return Promise.resolve()) — движок должен дождаться его разрешения. Это добавляет лишний тик перед тем, как запланировать следующий .then.
+
+=======================================
+
+console.log('1');
+
+queueMicrotask(() => console.log('2'));
+
+Promise.resolve().then(() => console.log('3'));
+
+setTimeout(() => console.log('4'), 0);
+
+console.log('5');
+
+// 1 5 2 3 4
+
+=======================================
+async function async1() {
+  console.log('async1 start');
+  await async2();
+  console.log('async1 end');
+}
+
+async function async2() {
+  console.log('async2');
+}
+
+console.log('script start');
+
+setTimeout(() => {
+  console.log('setTimeout');
+}, 0);
+
+async1();
+
+new Promise((resolve) => {
+  console.log('promise1');
+  resolve();
+}).then(() => {
+  console.log('promise2');
+});
+
+console.log('script end');
+
+// 'script start' 'async1 start' 'async2' 'promise1' 'script end' 'async1 end' 'promise2' 'setTimeout'
+
+
+=======================================
+console.log('start');
+
+setTimeout(() => {
+  console.log('timeout1');
+  Promise.resolve().then(() => console.log('promise inside timeout'));
+}, 0);
+
+Promise.resolve()
+  .then(() => {
+    console.log('promise1');
+    setTimeout(() => console.log('timeout2'), 0);
+  })
+  .then(() => console.log('promise2'));
+
+console.log('end');
+
+
+// 'start' 'end' 'promise1' 'promise2' 'timeout1' 'promise inside timeout' 'timeout2'
+
+=======================================
+console.log(!!'');
+console.log(!!' ');
+console.log(!!0);
+console.log(!![]);
+console.log(!!{});
+
+// false true false true true
+
+=======================================
+const arr = [1, 2, 3];
+arr[10] = 10;
+console.log(arr.length);
+console.log(arr);
+
+// 11
+// [
+    1,
+    2,
+    3,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    10
+]
+
+=======================================
+Promise.resolve('Результат')
+  .finally(() => {
+    console.log('Промис завершился'); 
+  })
+  .then(result => {
+    console.log(result); 
+  });
+
+// Вывод в консоль:
+// Промис завершился
+// Результат
+
+=======================================
+console.log('A: Синхронный старт');
+
+async function test() {
+  console.log('B: Внутри async до await');
+  await Promise.resolve('Результат'); 
+  // Функция приостанавливается. Код ниже станет микрозадачей.
+  console.log('C: После await');
+}
+
+test();
+
+console.log('D: Синхронный конец');
+
+// Таймер для проверки очереди макрозадач
+setTimeout(() => console.log('E: setTimeout (макрозадача)'), 0);
+
+--------
+
+
+A: Синхронный старт
+B: Внутри async до await (выполняется синхронная часть test())
+D: Синхронный конец (основной стек очищен)
+C: После await (выполняется микрозадача, в которую превратился остаток функции test)
+E: setTimeout (макрозадача) (выполняется следующая макрозадача)
+
+=======================================
+const user = { 
+  name: 'Ann', 
+  greet() { return this?.name; } 
+};
+
+const g = user.greet;
+console.log(g());                              // '' undefind in strict
+console.log(user.greet());                     // 2 'Ann'
+console.log(g.call({ name: 'Bob' }));          // 3 'Bob'
+
+const btn = document.querySelector('button');
+btn.addEventListener('click', user.greet);     // 4 undefined
+
+
+=======================================
+async function asyncPool<T>(tasks: (() => Promise<T>)[], concurrency: number): Promise<T[]> {
+    return new Promise((resolve, reject) => {
+        if (tasks.length === 0 || concurrency <= 0) {
+            resolve([]);
+            return;
+        }
+        const result: T[] = [];
+        let completed = 0;
+        let next = concurrency;
+
+        const run = (i: number) => {
+            tasks[i]?.()
+                .then((res) => {
+                    result[i] = res;
+                    completed++;
+                    if (completed === tasks.length) {
+                        resolve(result);
+                    } else if (next < tasks.length) {
+                        run(next++);
+                    }
+                })
+                .catch(reject);
+        };
+
+        const limit = Math.min(concurrency, tasks.length);
+        for (let i = 0; i < limit; i++) {
+            run(i);
+        }
+    });
+}
+
+
+=======================================
+type C = { x: string };
+type D = C & { x: number };      
+
+never
+=======================================
+// написать тип, который включает оба нижеприведённых:
+
+const a = {
+  date: () => 12412312,
+  id: 43434,
+};
+
+const b = {
+  date: () => 'jjjf',
+  id: '43434',
+};
+
+
+
+
+type Entity<T> = {
+  date: () => T;
+  id: T;
+};
+type AnyEntity = Entity<number> | Entity<string>;
+const a: AnyEntity = { date: () => 12412312, id: 43434 };   // ок
+const b: AnyEntity = { date: () => 'jjjf', id: '43434' };   // ок
+const c: AnyEntity = { date: () => 'jjjf', id: 43434 };     // ошибка: смешение
+
+
+
+=======================================
+=======================================
+=======================================
+=======================================
+=======================================
+=======================================
+=======================================
+=======================================
+=======================================
+=======================================
+=======================================
+=======================================
+=======================================
+=======================================
+=======================================
+=======================================

@@ -1,0 +1,836 @@
+effect 
+
+	это хук, который выполнится как минимум один раз при конструировании класса. 
+
+	  constructor() {
+	    effect(() => {
+	      console.log('t');	// выведется "t"
+	    });
+	  }	
+
+	но он будет выполняться повторно, если в нём будет помещён отслеживаемый сигнал. при этом такой сигнал можно ничему не присваивать, а просто записать:
+
+			products: WritableSignal<Product[]> = signal([]);
+
+			constructor() {
+				effect(() => {
+					this.products();
+					console.log('t');	// выведется "t" при конструировании класса и ещё когда в this.products придёт новое значение.
+				});
+			}	
+
+			ngOnInit() {
+				setTimeout(() => this.products.set(products), 2000);
+			}	
+
+	то есть весь код эффекта будет выполняться когда отслеживаемый сигнал, помещённый в этот же блок, изменится		
+
+========================
+computed
+
+	подобно effect() тоже отслеживает, помещённый в него сигнал, но при этом computed возвращает результат при помощи инструкции return. а следовательно computed должен быть к чему-нибудь приравнян.
+
+	например, есть склад и магазин. на склад товары поступают с одной ценой, а в магазин должны поступать с удвоенной ценой:
+
+		<button (click)="addProductsToWarehouse()">add product to warehouse</button>
+		warehouse: <pre>{{ warehouse() | json }}</pre>
+		shop: <pre>{{ shop() |json }}</pre>
+
+		const products: Product[] = [
+			{ id: 0, title: 'qwe', price: 1 },
+			{ id: 1, title: 'asd', price: 2 },
+			{ id: 2, title: 'zxc', price: 1 }
+		];
+
+		warehouse: WritableSignal<Product[]> = signal([]);
+		shop = computed(() => {
+			return this.warehouse().map(p => ({
+				id: p.id,
+				title: p.title,
+				price: p.price * 2
+			}));
+		});
+
+		addProductsToWarehouse() {
+			this.warehouse.set(products);
+		}
+
+	важно, что computed выполняется минимум 1 раз при инициализации сигнала, который отслеживается. и потом выполняется каждый раз когда сигнал изменяется потому что если сигнал не изменяется, то он кешируется computed-ом
+
+
+========================
+withMethods
+
+	содержит методы для изменения стора, по сути это редюсеры.
+
+	например у нас есть массив книг в сторе и нам нужно по нажатию на кнопку добавить книгу в стор:
+
+	компонент выглядит так:
+
+		export class Page2Component {
+		    store = inject(BooksStore);
+		    addBook() {
+		        this.store.addBook('aaa');
+		    }
+		}	
+
+	шаблон выглядит так:
+
+		<button (click)="addBook()">add book</button>
+
+	стор:
+
+		type BooksState = {
+		  books: string[];
+		  isLoading: boolean;
+		  filter: { query: string; order: 'asc' | 'desc' };
+		};
+
+		const initialState: BooksState = {
+		  books: ['qwe', 'asd'],
+		  isLoading: false,
+		  filter: { query: '', order: 'asc' },
+		};
+
+		export const BooksStore = signalStore(
+		    withState(initialState),
+		    withComputed((state) => ({
+		        booksCount: computed(() => {
+		            return state.books().length
+		        })
+		    })),
+		    withMethods((store) => ({
+		      addBook(title: string) {
+		        patchState(store, (oldState) => {
+		          return {
+		            ...oldState,
+		            books: [...oldState.books, title]
+		          }
+		        })
+		      }
+		    }))
+		);
+
+	здесь в withMethods:
+
+		store это весь стейт + computed-свойства
+
+		oldState это актуальный стейт до внесения изменения через patchState
+
+		альтернативная форма записи patchState:
+
+			patchState(store, {isLoading: true})
+
+
+========================
+хуки жизненного цикла
+
+	представляют из себя методы, которые выполняются при наступлении определённого события. существуют два хука: onInit, onDestroy:
+
+	  withHooks({
+	    onInit(store) {
+	    	///
+	    },
+	    onDestroy(store) {
+	      ///
+	    },
+	  }),		
+
+	они записываются как отдельные методы в блоке withHooks. однако существет альтернативный синтаксис, который полезен при существовании необходимости расшарить переменные между хуками:
+
+	  withHooks((store) => {
+	    const logger = inject(Logger);
+	    let interval = 0;
+
+	    return {
+	      onInit() {
+	        ///
+	      },
+	      onDestroy() {
+	        ///
+	      },
+	    };
+	  }),
+
+	хук onInit срабатывает когда один из компонентов инжектирует стор при помощи:
+
+		store = inject(BooksStore);
+
+		или при помощи инжектирования через конструктор.
+
+	при этом, если стор объявлен в providers, но не инжектирован, то хук onInit не сработает.
+
+	onInit сработает также, если на странице есть директива, в которой есть инжект стора. хук сработает при заходе на страницу.
+
+	хук onDestroy срабатывает когда пользователь уходит с компонента, который инжектировал стор. а также когда уходит со страницы, на которой была применена директива, если при этом в директиве есть инжект стора.
+
+
+========================
+withProps
+
+	позволяет добавить новые свойства стору, но в отличие от withComputed эти свойства будут не сигнальными:
+
+		type BooksState = {
+		  books: string[];
+		  isLoading: boolean;
+		  filter: { query: string; order: 'asc' | 'desc' };
+		};
+
+	    withProps(({ isLoading }) => ({
+	      isLoading$: toObservable(isLoading),
+	    })),
+
+	в компоненте использовать так:
+
+        this.store.isLoading$.subscribe(d => {
+            console.log('with props', d);
+        });
+
+    причём если названия свойств в непосредственно сторе и в withProps совпадают, то свойство из withProps замещает свойство из непосредственно стора:
+
+	    withProps(({ isLoading }) => ({
+	      isLoading: toObservable(isLoading),
+	    })),
+
+	    ngOnInit() {
+	        console.log(this.store.isLoading);	// subject
+
+	        this.store.isLoading.subscribe(d => {
+	            console.log('with props', d);	// with props false
+	        });
+	    }
+
+	можно вернуть не только observable, но любое значение
+
+	можно шарить зависимости для стора в целом:
+
+	  withProps(() => ({
+	    booksService: inject(BooksService),
+	    logger: inject(Logger),
+	  })),	
+
+	в результате logger и booksService можно будет использовать в любом месте стора
+
+
+========================
+withComputed
+
+	создаёт новое сигнальное свойство в сторе на основе отслеживания другого сигнального свойства. при этом если название свойств непосредственно в сторе совпадает с названием свойства в блоке withComputed, то свойство из withComputed замещает свойство из непосредственно стора.
+
+		type BooksState = {
+		  books: string[];
+		  isLoading: boolean;
+		  filter: { query: string; order: 'asc' | 'desc' };
+		};
+
+		const initialState: BooksState = {
+		  books: ['qwe', 'asd'],
+		  isLoading: false,
+		  filter: { query: '', order: 'asc' },
+		};
+
+		export const BooksStore = signalStore(
+		    withState(initialState),
+		    withComputed((state) => ({
+		        booksCount: computed(() => {
+		            return state.books().length
+		        }),
+		        books: computed(() => {
+		          return state.books().length * 3
+		        })
+		    })),
+		);	
+
+
+========================
+способы отслеживания стейта:
+
+	getState()
+
+		метод, который получает текущий стейт. он отличается от store тем, что последний не выводит computed свойства. однако ни getState ни store не выводят withProps-свойства.
+
+		    withMethods((store) => ({
+		      getInfo() {
+		        console.log('currentState', getState(store));
+		        console.log('store', store);
+		      }
+		    })),	
+
+		если getState используется в хуке, то нужно завернуть его в эффект. эффект будет каждый раз выполняться при изменении стейта.
+
+	watchState()
+
+		тоже отслеживает, но его не нужно помещать в эффект или каждый раз вызывать в методе. достаточно один раз объявить старт отслеживания:
+
+		    withHooks({
+		      onInit(store) {
+		        watchState(store, (state) => {
+		          console.log('[watchState]', state);
+		        });
+		      }
+		    })		
+
+		watchState выполнитя при инициализации и последующих изменениях значения. getState будет выполняться только при изменениях значения.
+
+		пример уничтожения отслеживания:
+
+			const { destroy } = watchState(store, console.log);
+			destroy()
+
+		есть возможность использовать watchState в компоненте, но для этого нужно передать контекст инжекции как опцию:
+
+		  readonly #injector = inject(Injector);
+		  readonly store = inject(CounterStore);		
+		  ngOnInit(): void {
+		    watchState(this.store, console.log, {
+		      injector: this.#injector,
+		    });
+		  }
+
+
+========================
+приватность
+
+	в сторе можно любые свойства и любые методы объявить приватными через префикс _
+
+	после этого они будут недоступны вне стора.
+
+========================
+существует облегченная версия стора, которой можно управлять непосредственно из компонента или сервиса. для этого импортируются необходимые сущности и после этого на лету создаётся легковесный стейт, например, в компоненте:
+
+	readonly state = signalState({ count: 0 });
+
+	increment(): void {
+		patchState(this.state, (state) => ({ count: state.count + 1 }));
+	}
+
+
+
+========================
+withLoadingFeature
+
+	служит для того чтобы расшарить часть стейта. например, в основном стейте есть много сущностей, которые используют флаг isLoading. этот флаг можно вынести в отдельную часть стейта:
+
+		const withLoadingFeature = () => {
+		  return signalStoreFeature(
+		    withState<{ loading: boolean }>({
+		      loading: false,
+		    }),
+		    withComputed((state) => ({
+		      status: computed(() => (state.loading() ? "loading" : "success")),
+		    }))
+		  );
+		};
+		function setLoading() {
+		  return { loading: true };
+		}
+		function stopLoading() {
+		  return { loading: false };
+		}
+
+	и затем подключить в основной стейт:
+
+		export const MoviesProvider = signalStore(
+		  withState(initialState),
+		  withComputed(),
+		  withHooks(),
+		  withMethods(),
+		  withLoadingFeature()
+		);
+
+
+	в результате в основном стейте будет доступно computed-свойство status
+
+========================
+ngrx signals установить можно так:
+
+	npm i @ngrx/signals
+
+========================
+========================
+========================
+========================
+========================
+========================
+========================
+========================
+========================
+
+важно менять сигналы через set() и update(). если этого не делать, то зависящие переменные не будут реагировать на изменение источника.
+
+	@Component({
+	  selector: 'app-root',
+	  standalone: true,
+	  template: `
+	  <h3>List value: {{list()}}</h3>
+	  <button (click)="action()">press</button>
+	  `,
+	})
+	export class App {
+	  list = signal(['Hello', 'World']);
+
+	  constructor(private cdr: ChangeDetectorRef) {}
+
+	  action() {
+	    // bad
+	    // this.list().push(Math.random().toString());
+
+	    // good
+	    this.list.set(['qwe']);
+
+	    console.log(this.list());
+	    this.cdr.detectChanges();
+	  }
+	}
+
+	демо: https://stackblitz.com/edit/angular-17-starter-project-nrkaxu?file=src%2Fmain.ts
+
+	это говорит, что changeDetection работает в обход сигналов.
+
+
+========================
+мутировать объекты можно только из конструктора. в более поздних фазах это не сработает:
+
+	@Component({
+	  selector: 'app-root',
+	  standalone: true,
+	  template: `
+	  <h3>List value: {{list()}}</h3>
+	  `,
+	})
+	export class App {
+	  list = signal(['Hello', 'World']);
+
+	  constructor() {
+	    this.list().push('Again');
+	  }
+
+	  ngAfterViewInit() {
+	    this.list().push('zzzzz');
+	    console.log(this.list());
+	  }
+	}
+
+	вывод в шаблон будет: 
+
+		List value: Hello,World,Again
+
+	однако вывод в консоль будет:
+
+		["Hello", "World", "Again", "zzzzz"]
+
+
+
+========================
+не происходит повторное вычисление computed(), если примитивное значение не изменяется. если имеем дело с объектом, то значение изменяется только если изменяется ссылка на объект.
+
+но это поведение можно изменить, если добавить в сигнал вторым аргументом кастомную функцию сравнения:
+
+	@Component({
+	  selector: 'app-root',
+	  standalone: true,
+	  template: `
+	  <h3>Object title: {{title()}}</h3>
+
+	<button (click)="updateObject()">Update</button>
+	  `,
+	})
+	export class App {
+	  object = signal(
+	    {
+	      id: 1,
+	      title: 'Angular For Beginners',
+	    },
+	    {
+	      equal: (a, b) => {
+	        return a.id === b.id && a.title == b.title;
+	      },
+	    }
+	  );
+
+	  title = computed(() => {
+	    console.log(`Calling computed() function...`);
+	    const course = this.object();
+	    return course.title;
+	  });
+
+	  updateObject() {
+	    this.object.set({
+	      id: 1,
+	      title: 'Angular For Beginners',
+	    });
+	  }
+	}
+
+	в этом примере в консоль не будет выводиться консоль лог после кликов по кнопке.
+
+	демо: https://stackblitz.com/edit/angular-17-starter-project-ndrwgy?file=src%2Fmain.ts
+
+========================
+нельзя использовать set() внутри эффекта, но существует способ обойти это ограничение:
+
+	@Component({...})
+	export class CounterComponent {
+	  count = signal(0);
+
+	  constructor() {
+
+	    effect(() => {
+	      this.count.set(1);
+	    },
+	        {
+	            allowSignalWrites: true
+	        });
+
+	  }
+	}
+
+
+========================
+существует возможность в эффект добавить хук, который сработает при удалении эффекта. а удаление эффекта случается когда удаляется компонент, директива или другая подобная сущность:
+
+	@Component({...})
+	export class CounterComponent {
+
+	  count = signal(0);
+
+	  constructor() {
+
+	    effect((onCleanup) => {
+	    
+	      console.log(`current value: ${this.count()}`);
+
+	      onCleanup(() => {
+	        console.log("Perform cleanup action here");
+	      });
+	    });
+	  }
+	}
+
+========================
+сигналы, полученные в результате computed() можно только читать. по отношению к ним нельзя использовать методы set, update:
+
+	@Component(
+	    selector: "app",
+	    template: `
+
+	  <h3>Counter value {{counter()}}</h3>
+
+	  <h3>Derived counter: {{derivedCounter()}}</h3>
+
+	`)
+	export class AppComponent {
+
+	    counter = signal(0);
+
+	    derivedCounter = computed(() => this.counter() * 10)
+
+	    constructor() {
+
+	        // this works as expected
+	        this.counter.set(5);
+
+	        // this throws a compilation error
+	        this.derivedCounter.set(50);
+
+	    }
+
+	}
+
+
+или можно сделать сигнал readonly явным способом:
+
+	readonly count = signal(0);
+
+или
+
+	private counterSignal = signal(0);
+
+	// this is the public read-only signal
+	readonly counter = this.counterSignal.asReadonly();
+
+========================
+сигналы можно экспортировать из отдельного файла. тем самым шарить между несколькими сущностями:
+
+	export const count = signal(0);
+
+	но нужно помнить, что таким образом мы создаём глобальную переменную и усложняем поддержку кода. правильнее было бы поместить такой сигнал в сервис.
+
+		Injectable({
+		  providedIn: "root",
+		})
+		export class CounterService {
+
+		  // this is the private writeable signal
+		  private counterSignal = signal(0);
+
+		  // this is the public read-only signal
+		  readonly counter = this.counterSignal.asReadonly();
+
+		  constructor() {
+		    // inject any dependencies you need here
+		  }
+
+		  // anyone needing to modify the signal 
+		  // needs to do so in a controlled way
+		  incrementCounter() {
+		    this.counterSignal.update((val) => val + 1);
+		  }
+		}	
+
+========================
+если сигнал используется в компоненте, то при изменении сигнала ТОЧЕЧНО перерисутеся шаблон этого компонента. при этом не имеет значения установлена ли стратегия onPush или нет.
+
+========================
+сигналы предоставляют альтернативный синтаксис для @Input.
+
+	заменить @Input() можно так, причём здесь входящее значение можно только читать:
+
+		book = input<Book>()
+
+		передавать из родительского компонента в дочерний при помощи синтаксиса []:
+
+			@Component({
+			  selector: 'app-root',
+			  template: `<app-second [book2]="'someValue'"></app-second>`,
+			  styleUrls: ['./app.component.scss'],
+			})
+			export class AppComponent {}
+
+			@Component({
+			  selector: 'app-second',
+			  template: `<p>input value is: {{ book2() }}</p>`,
+			  styleUrls: ['./second.component.css'],
+			})
+			export class SecondComponent {
+			  book2 = input<string>();
+			}
+
+
+	так как входящий сигнал не обязательный параметр, то разрешается встраивать хост-тег, не передавая в него значение:
+
+		<app-second></app-second>`
+
+
+		причём можно использовать значение по умолчанию:
+
+			book2 = input<string>('qwerty')		
+
+		причём можно входящий сигнал объявить обязательным:
+
+			book2 = input.required<string>('qwerty')		
+
+		можно для входящего сигнала установить псевдоним:
+
+			book = input<Book>(null, {
+			  alias: "bookInput",
+			});	
+
+			в этом случае шаблон будет выглядеть так:	
+
+				<book [bookInput]="angularBook" />
+
+				в этом случае по старому названию уже нельзя будет обращаться
+
+
+		есть возможность к входящему сигналу применять предварительную обработку:
+
+			book = input(null, {
+			  transform: (value: Book | null) => {
+			    if (!value) return null;
+
+			    value.title += " :TRANSFORMED";
+
+			    return value;
+			  },
+			});		
+
+
+		теперь отпадает необходимость использовать хук ngOnChanges:
+
+			class BookComponent {
+			  book = input.required<Book>();
+
+			  constructor() {
+			    effect(() => {
+			      console.log("Book changed: ", this.book());
+			    });
+			  }
+			}		
+
+========================
+сигналы предоставляют альтернативный синтаксис для @Output.
+
+	@Component({
+	  selector: 'app-second',
+	  template: `<p>inner</p>`,
+	  styleUrls: ['./second.component.css'],
+	})
+	export class SecondComponent {
+	  deleteBook = output<number>();
+
+	  ngOnInit() {
+	    this.deleteBook.emit(555);
+	  }
+	}
+
+	@Component({
+	  selector: 'app-root',
+	  template: `<app-second (deleteBook)="deleteBookEvent($event)"></app-second>`,
+	  styleUrls: ['./app.component.scss'],
+	})
+	export class AppComponent {
+	  deleteBookEvent(book: number) {
+	    console.log(book);
+	  }
+	}
+
+	причём по-прежнему нельзя работать с отправляемым значением из конструктора.
+
+	есть возможность использовать псевдонимы:
+
+		deleteBook = output<Book>({
+		  alias: "deleteBookOutput",
+		});	
+
+		<book (deleteBookOutput)="deleteBookEvent($event)" />
+
+	эмитить можно не только значения, но и поток:
+
+		 deleteBook = outputFromObservable<Book>(
+		    of(123)
+		 );
+
+	можно при обернуть в поток значение, которое эмитится и, например, подписаться на него в этом же компоненте:
+
+		@Component({...})
+		class BookComponent {
+
+		 deleteBook = output<Book>();
+
+		 deleteBookObservable$ = 
+		   outputToObservable(this.deleteBook);
+
+		 constructor() {
+			 this.deleteBookObservable$.subscribe((book: Book) => {
+			 	console.log("Book emitted: ", book);
+			 });
+		 }
+		}
+
+========================
+с помощью сигналов можно организовать двустороннюю привязку, с помощью которой передавать в двух направлениях значения по иерархии компонентов. однако, это неудобный способ, его лучше избегать:
+
+	book = model<Book>();
+
+	тут больше:
+
+		https://blog.angular-university.io/angular-signal-components/
+
+
+========================
+сигнальный viewChild действует так же как viewChild(), но форма записи незначительно отличается. важно то, что при использовании сигнального viewChild не требуется использовать хук ngAfterViewInit()
+
+	@Component({
+	    selector: "book",
+	    template: `
+	    <div>
+	      <b #title>Title</b>
+	    </div>
+	  `,
+	})
+	class BookComponent {
+
+	    title = viewChild<ElementRef>("title");
+
+	    constructor() {
+	        effect(() => {
+	            console.log("Title: ", 
+	            this.title()?.nativeElement);
+	        });
+	    }
+
+	}
+
+не обязательно использовать шаблонную переменную:
+
+	@Component({
+	  template: `
+	    <div>
+	      <book></book>
+	    </div>
+	  `,
+	})
+	class BookListComponent {
+	  bookComponent = 
+	  viewChild<BookComponent>("book");
+	}
+
+в этом случае обращение происходит к инстансу, но можно сделать так чтобы обращение происходило к DOM-элементу, который оборачивает этот инстанс:
+
+	@Component({
+	  template: `
+	    <div>
+	      <book #book></book>
+	    </div>
+	  `,
+	})
+	class BookListComponent {
+	  bookComponent = viewChild("book", {
+	    read: ElementRef
+	  });
+	}
+
+или к директиве:
+
+    bookComponent = viewChild("book", {
+        read: MatTooltip
+    });
+
+можно сделать присутствие в шаблоне обязательным:
+
+	titleRef = viewChild.required("bold");
+
+сигнальный viewChildren действует подобно viewChildren(). то есть он отдаёт коллекцию, если встроено несколько однотипных компонентов/директив/элементов.
+
+сигнальный contentChild действует подобно contentChild(). для него справедливо всё то, что сказано выше для viewChild(ren).
+
+========================
+получение route params через входной параметр сигнала:
+
+	к настройкам роутинга добаляем доп.параметр:
+
+		export const appConfig: ApplicationConfig = {
+		  providers: [provideRouter(routes, withComponentInputBinding())]
+		};
+
+	в роутинге прописываем имя параметра:
+
+		const routes: Routes = [
+		  { path: 'product/:id', component: ProductDetailComponent },
+		];
+
+	теперь в компоненте можем получить route param по имени:
+
+		export class ProductDetailComponent {
+			// The input name must match the route param name ('id')
+		  productId = input<string>();
+		  
+		  ngOnInit() {
+		    // The productId is available here, and it will automatically update if the route changes
+		    console.log('Product ID:', this.productId); 
+		  }
+		}
+
+	этот способ является альтернативой к ActivatedRoute
+
+
+
+========================
+========================
+========================
+========================
+========================
+========================
+========================
+========================

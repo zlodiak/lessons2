@@ -1,0 +1,409 @@
+пример отлова исключений:
+
+	app.get('/profile/:id', async (req, res) => {
+	  const id = req.params.id;
+
+	  try {
+	    const userData = await getUserData(id, ['login', 'aboutMe']);
+	    res.json(userData);
+	  } catch(error) {
+	    res.status(404).send();
+	  }
+	})
+
+
+	async function getUserData(id, fields) {
+	  const userData = (await User.find({ id })).at(0);
+	  if (!userData) {
+	    throw new Error();
+	  }
+
+	  const selectedUserData = {};
+	  for (let prop in userData) {
+	    if (fields.includes(prop)) selectedUserData[prop] = userData[prop];
+	  }
+
+	  return selectedUserData;
+	}
+
+	в результате пользователь видит стандартный для данного браузера экран 404 ошибки. но если в аргументе send() передать строку, то вместо этого экрана будет вывод этой строки.
+
+-----------
+	
+	или можно производящий код переписать в такой синтаксис:
+
+	  getUserData(id, ['login', 'aboutMe'])
+	    .then((userData) => {
+	      res.json(userData);
+	    }).catch((error) => {
+	      res.status(404).send();
+	    })
+
+
+=================================================
+организовать роутинг без использования модуля Router:
+
+	вынести обработчики роутов в отдельный файл controllers.js:
+
+		const User = require('../models/user');
+
+		exports.welcome = async (req, res) => {
+		  try {
+		    const users = await User.find({});
+		    res.json({
+		      "users": users
+		    });
+		  } catch(error) {
+		    res.status(404).send();
+		  }
+		};
+
+		exports.profileId = async (req, res) => {
+		  const id = req.params.id;
+
+		  try {
+		    const userData = await getUserData(id, ['login', 'aboutMe']);
+		    res.json(userData);
+		  } catch(error) {
+		    res.status(404).send();
+		  }
+		};
+
+
+	в app.js использовать их:
+
+		const express = require('express');
+		const app = express();
+		const connectDB = require("./db/connect-db");
+		const userController = require("./controllers/controllers");
+
+		const startServer = async () => {
+		  try {
+		    await connectDB(mongoUrl);
+		    app.listen(port, () => {
+		      console.log(`Server is running on port ${port}`);
+		    });
+		  } catch (error) {
+		    console.error(error);
+		  }
+		};
+		startServer();
+
+		app.get("/welcome", userController.welcome);
+		app.get("/profile/:id", userController.profileId);
+
+
+		как видно, подключение к БД осуществляется только в основном файле приложения.
+
+-------------
+
+вынос повторяющейся части url делается при помощи express.Router():
+
+	const otherRouter = express.Router();
+	const techRouter = express.Router();
+
+	techRouter.use("/welcome", userController.welcome);
+	app.use("/tech", techRouter);
+
+	otherRouter.use("/profile/:id", userController.profileId);
+	otherRouter.use("/images/:id", userController.imagesId);
+	otherRouter.use("/communities/:id", userController.communitiesId);
+	otherRouter.use("/friends/:id", userController.friendsId);
+	app.use("/other", otherRouter);
+
+	или же вложенные части роутов можно вынести в отдельные файлы. файлы будут называться как повторяющиеся части роутов:
+
+		// app/routes/otherRouter.js
+		const express = require('express');
+		const userController = require("../controllers/controllers");
+		const otherRouter = express.Router();
+
+		otherRouter.use("/profile/:id", userController.profileId);
+		otherRouter.use("/images/:id", userController.imagesId);
+		otherRouter.use("/communities/:id", userController.communitiesId);
+		otherRouter.use("/friends/:id", userController.friendsId);
+
+		module.exports = otherRouter;
+
+
+		//app.js 
+		const otherRouter = require('./routes/otherRouter');
+		app.use("/other", otherRouter);
+
+
+=================================================
+передача данных в запросе:
+
+	get-параметры:
+
+		exports.login = async (req, res) => {
+		  const login = req.query.login;
+		  const password = req.query.password;
+
+	параметры роута:
+
+		exports.friendsId = async (req, res) => {
+		  const id = req.params.id;
+
+	post-параметры:
+
+		?
+
+
+
+=================================================
+доступ к статическим файлам:
+
+	app.use('/', express.static(__dirname + "/public"));
+	http://localhost:3000/1.jpg
+
+	app.use('/static', express.static(__dirname + "/public"));
+	http://localhost:3000/static/1.jpg
+
+		важно то, что в дереве каталогов существует только каталог public
+
+
+=================================================
+на один и тот же роут можно повесить несколько meddlewares:
+
+	app.all('/user/:id', (req, res, next) => {
+	  console.log('Request Type1:', req.method)
+	  console.log(req.params.id)
+	  next()
+	})
+
+	app.all('/user/:id', (req, res, next) => {
+	  console.log('Request Type2:', req.method)
+	  console.log(req.params.id)
+	  next()
+	})
+
+	вывод будет такой:
+
+		Request Type1 1
+		Request Type2 1
+
+	имеет значение порядок в потоке. то есть если первый middleware не выполнит next(), то выполнгение не дойдёт до второго и запрос сначала зависнет, а потом отвалится.
+	если первый middleware вернут результат, то второй тоже не выполнится. однако запрос в браузере будет иметь код ответа успешный и полный набор заголовков ответа.
+
+	чтобы из middleware пропустить другие middleware и сразу выполнить следующий по порядку роутинговый middleware нужно делать переход при помощи next('route').
+
+		app.get('/user/:id', (req, res, next) => {
+		  if (req.params.id === '0') {
+		    console.log('Special case detected, skipping to next route handler');
+		    return next('route'); // Skip the next handler in this route's stack and search for another matching route
+		  }
+		  // If not '0', proceed to the next handler in the current route's stack
+		  next(); 
+		}, (req, res) => {
+		  // This handler will run for IDs other than '0'
+		  res.send(`General handler for User ID ${req.params.id}`);
+		});
+
+		// This is the next matching route definition, which will handle /user/0
+		app.get('/user/:id', (req, res) => {
+		  res.send('Special handler for user ID 0');
+		});
+
+		итак, mw складываются в стек. для каждого роута существует отдельный стек. стеки объединяются в группы, если привязаны к одному и тому же роуту, как в примере выше.
+		next('route') переводит выполнение кода в стек, который имеет отличающийся app.get('/user/:id', 
+
+		важно: next('route') не работает в app.use()
+
+
+	чтобы из middleware пропустить другие middleware и сразу выполнить ближайший в стеке error-middleware нужно передать объект исключения в next. next(new Error('something failed'))
+
+
+	есть возможность использовать массив MW и перечисление через запятую, в этом случае важно использовать next() для передачи управления по стеку:
+
+		function logOriginalUrl (req, res, next) {
+		  console.log('Request URL:', req.originalUrl)
+		  next()
+		}
+
+		function logMethod (req, res, next) {
+		  console.log('Request Type:', req.method)
+		  next()
+		}
+
+		const logStuff = [logOriginalUrl, logMethod]
+		app.post('/user/:id', logStuff, (req, res, next) => {
+		  res.send('User Info')
+		})
+
+
+=================================================
+application-level middleware привязаны к инстансу приложения app.
+application-level middleware привязаны к инстансу роутера  express.Router().
+
+=================================================
+базовый сценарий использования роутинга:
+
+	// создать инстанс роутера
+	const router = express.Router();
+
+	// привязать инстанс роутинга к приложению
+	app.use('/', router)
+
+	// создать обработчик роута
+	router.use((req, res, next) => {
+	  console.log('Time:', Date.now())
+	  next()
+	})
+
+
+=================================================
+виды middlewares:
+
+	1. app-level
+		просто выполняет служебный код. переход выполнения между стеками осуществляется при помощи next() - сверху вниз.
+
+	2. route-level
+		обрабатывает роуты отличается от п1. только назначением. переход между стеками регулируется при помощи next() и next('route').
+
+	3. error-handling
+		имеет 4 аргумента. в первом аргументе инфо об ошибке
+
+			app.use((err, req, res, next) => {
+			  console.error(err.stack)
+			  res.status(500).send('Something broke!')
+			})
+
+	4. builtin
+		для декодирования приходящих данных и конфигурирования статики
+
+			express.static 
+			express.json 
+			express.urlencoded 
+
+	5. third-party
+		нестандартный функционал, который может понадобиться
+
+			const express = require('express')
+			const app = express()
+			const cookieParser = require('cookie-parser')
+			app.use(cookieParser())
+
+
+=================================================
+MW уровня роута обрывает цепочку. не имеет значения используется ли next() или нет:
+
+	app.post('/user/:id', (req, res) => {
+	  console.log('Hello World!')
+	  // next()
+	})
+
+	app.use((req, res, next) => {
+	  console.log('LOGGED')	// никогда не выведется в консоль
+	})
+
+=================================================
+есть возможность отдельно проверить в роуте наличие определённого параметра роута:
+
+	app.param('id', (req, res, next, id) => {
+	  console.log('CALLED ONLY ONCE', id)
+	  next()
+	})
+
+=================================================
+модули и common middlewares:
+
+	cors module 
+
+		пакет, который добавляет специальные HTTP-заголовки, разрешая браузерам загружать данные с вашего сервера, если запрос пришел с другого домена
+
+	ConnectDB module 
+
+		это сторонний модуль, которые умеет подключаться к различным типа БД. ему нужно передать url, по которому находится БД
+
+	express.json
+
+		перехватывает входящие HTTP-запросы с JSON-данными, автоматически преобразует их в удобный для использования JavaScript-объект и сохраняет в свойстве req.body.
+
+		его нужно подключать в корневой экземпляр приложения:
+
+			const express = require('express');
+			const app = express();
+			app.use(express.json());
+			app.use(express.urlencoded({ extended: true }));
+
+
+	express.static
+
+		функция, которая делает доступными файлы для загрузки пользователями файлов из определённой директории. обычно там ранятся картинки и файлы стилей.
+
+			app.use('/', express.static(__dirname + "/public"));
+
+				Если в папке public находится файл style.css, браузер сможет получить к нему доступ по адресу http://localhost:3000/style.css
+
+
+=================================================
+=================================================
+nestJS это надстройка над express. а express это надстройка над nodeJS.
+
+	nodeJS это среда выполнения, он также умеет работать с http-запросами, но делает это неудобно. express позволяет своими библиотека упроситить работу с http, например:
+
+		использовать набор хелперов для разбора json, CORS и т.д.
+
+		использовать шаблонизаторы для формирования ответа
+
+		даёт понятный роутинг вместо ручного разбора объекта req
+
+		автоматически добавляет часты заголовки такие как 'Content-Type': 'text/plain' 
+
+	nestJS добавляет в express архитектуру, DI, декораторы. он используется для крупных долгоживущих проектов по аналогии с angular
+
+
+=================================================
+Выбор контроллера зависит от маршрута, а не от порядка
+
+	Если в одном модуле (неважно, корневом или дочернем) прописано несколько контроллеров, то это не означает, что отработает какой-то один из них. NestJS регистрирует все контроллеры модуля, и каждый из них обрабатывает свои маршруты.
+
+
+=================================================
+конроллеры принимают запросы и запускают обработчики:
+
+	@Module({
+	  controllers: [CatsController, DogsController],
+	})
+	export class AppModule {}
+
+	@Controller('cats')
+	export class CatsController {
+	  @Get()
+	  findAll() { return 'все коты'; }
+	}
+
+	@Controller('dogs')
+	export class DogsController {
+	  @Get()
+	  findAll() { return 'все собаки'; }
+	}
+
+		Запрос GET /cats → отработает CatsController.findAll().
+		Запрос GET /dogs → отработает DogsController.findAll().
+
+	Если два контроллера (или два метода) объявляют одинаковый путь и метод, то сработает тот, который был зарегистрирован раньше.
+	динамические маршруты нужно располагать после статических
+
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================

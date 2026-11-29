@@ -1,0 +1,538 @@
+У нас есть 2 массива arr1 и arr2 с одинаковым содержимым [1, 2], то что выведет arr1 == arr2? Как сравнить массивы, чтобы в примере вывелось true?
+
+
+================================
+Есть 5 горизонтальных блоков - они должны быть в одну линию (на одном уровне). Как это сделать? (Желательно с flex)
+
+	.wrap {
+	  display: flex;
+	  flex-wrap: nowrap;
+	  justify-content: space-between;
+	  align-items: center;
+	  background: red;
+	  height: 100px;
+	}
+
+	  .in {
+	     height: 50px;
+	     background: lime;
+	  }
+
+================================-
+есть шапка, есть три колонки в центральной части (левая 200, правая 200, центральная резиновая) и футер. Как это сверстать?
+
+	<div class="wrapper">
+	  <div class="header">header</div>
+	  
+	    <div class="main">
+	      <div class="column column1">1</div>
+	      <div class="column column2">2</div>
+	      <div class="column column3">3</div>
+	    </div>
+	  
+	  <div class="footre">footer</div>
+	</div>
+
+
+	html,
+	body {
+	  height: 100%;
+	}
+
+	body {
+	  margin: 0;
+	}
+
+	.wrapper {
+	  display: flex;
+	  flex-direction: column;
+	  height: 100%;
+	}
+
+	.main {
+	  background: yellow;
+	  display: flex;
+	  flex-direction: row;
+	  flex-wrap: nowrap;
+	  flex-grow: 1;
+	}
+
+	.column1 {
+	  width: 200px;
+	}
+
+	.column2 {
+	  background: red;
+	  flex-grow: 1;
+	}
+
+
+	.column3 {
+	  width: 200px;
+	}	
+
+================================
+есть два блока, один внутри другого. как позиционировать внутренний блок по центру внешнего?
+
+	.wrap {
+	  	display: flex;
+		  justify-content: center;
+		  align-items: center;
+	    background: lime;
+	    width: 300px;
+	    height: 300px;    
+	}
+
+	  .in {
+	    background: red;
+	    width: 30px;
+	    height: 30px;
+	  }
+
+
+
+================================
+написать скрипт, эмулирующий  Object.create
+
+	function inherit(proto) {
+	  function F() {}
+	  F.prototype = proto;
+	  var object = new F;
+	  return object;
+	}
+
+
+================================
+Как проверить что элемент массив?
+Array.isArray(obj)
+
+================================
+как программно посчитать количество свойств в объекте?
+	var counter = 0;
+	for (let key in menu) {
+	  counter++;
+	}
+
+второй способ:
+
+	Object.keys(menu).length.
+
+
+================================
+написать пример функции, которая переполнить стек вызовов:
+
+	function foo() {
+	    foo();
+	}
+	foo();
+
+================================
+при помощи rxjs написать код, который будет выводить в консоль название нажатой клавиши
+
+	import { fromEvent } from 'rxjs'; 
+	import { pluck, tap } from 'rxjs/operators';
+	fromEvent(document, 'keyup').pipe(
+	  pluck('code'),
+	).subscribe(console.log);
+
+================================
+написать скрипт, который делает неглубокую копию объекта
+
+	let user = {
+	  name: "Вася",
+	  age: 30,
+	  meth: function(a) { console.log(a, this.name); },
+	};
+
+	let clone = {};
+	for (let key in user) {
+	  clone[key] = user[key];
+	}
+
+	clone.name = "Петя"; 
+
+	console.log(user);
+	console.log(clone);
+
+	user.meth('us');
+	clone.meth('cl');
+
+второй способ:
+
+	let user = {
+	  name: "Вася",
+	  age: 30,
+	  meth: function(a) { console.log(a, this.name); },
+	};
+
+	let clone = Object.assign({}, user);
+
+	clone.name = "Петя"; 
+
+	console.log(user);
+	console.log(clone);
+
+	user.meth('us');
+	clone.meth('cl');
+
+================================
+как проверить является ли число целым?
+
+	function(num) {
+		return num % 1 === 0;
+	}
+
+================================
+тут i живёт вне блока потому что её область видимости это уровень скрипта. следовательно цикл создась 4 блока, которые будут искать i во внешней области видимости. то есть после того как очередь начнёт работать она будет получать одну и ту же цифру.
+
+  for (var i = 1; i < 5; i++) {
+    setTimeout(() => console.log(i), 0);
+  }
+
+исправить можно так:
+
+  for (let i = 1; i < 5; i++) {
+    setTimeout(() => console.log(i), 0);
+  }
+
+  let помещает i в область видимости блока. соответтсвенно создастся 4 блока, в каждом из которых своё значение i. так как в замыкании внешний блок живёт пока внутренний к нему обращается, то console.log будет выводить различные значения
+
+=====================
+написать функцию, которая получала бы индекс и возвращала бы соответсвующее число Финобаччи:
+
+  function fino(n) {
+    let prev = 0;
+    let next = 1;
+
+    for (let i = 0; i < n; i++) {
+      let temp = next;
+      next = prev + next;
+      prev = temp;
+    }
+
+    return prev;
+  }
+
+  console.log('result', fino(5));
+================================
+let f = function () {
+  var a = 1;
+  this.b = 2;
+  return a;
+};
+f.c = 3;
+console.log(f.hasOwnProperty('c')); // true
+console.log(new f().a); // undefined
+console.log(new f().b); // 2
+console.log(f()); // 1
+
+================================
+const user = {
+  getName: function () {
+    console.log(this.userName);
+  },
+  userName: 'Alex',
+};
+
+user.getName.userName = 'Nick';
+user.getName(); // Alex
+console.log(user); // {getName: ƒ, userName: "Alex"}
+console.log(user.getName); // function { name: "getName" }
+console.log(user.getName.hasOwnProperty('userName')); // true
+console.log(user.getName.userName); // Nick
+
+const { getName } = user;
+console.log(getName); // function { name: "getName" }
+getName(); // undefined ?
+
+--------------------------------
+в предыдущем примере заменить getName на стрелочную функцию. что изменится?
+
+================================
+явная привязка имеет приоритет над неявной привязкой,
+
+	function foo() {
+		console.log( this.a );
+	}
+
+	var obj1 = {
+		a: 2,
+		foo: foo
+	};
+
+	var obj2 = {
+		a: 3,
+		foo: foo
+	};
+
+	obj1.foo(); // 2
+	obj2.foo(); // 3
+
+	obj1.foo.call( obj2 ); // 3
+	obj2.foo.call( obj1 ); // 2
+
+================================
+вопрос: что можно улучшить?
+
+@Component({
+  selector: 'app1-user',
+  template: `
+    <div>Hello, {{ user.name }}</div>
+  `,
+})
+export class UserComponent {
+   @Input() userId: string;
+   public user: UserInterface;
+  
+  
+  constructor() {
+    const userService = new UserService();
+    userService.getUser$(this.userId).subscribe(user => this.user = user);
+  }
+}
+
+
+
+
+ответ:
+
+@Component({
+  selector: 'app1-user',
+  template: `
+    <div>Hello, {{ user?.name }}</div>
+  `,
+})
+export class UserComponent implements OnInit, OnChange {
+   @Input() userId: string;
+   public user: UserInterface; 
+   public xx: ISubscription;
+  
+  constructor(private userService: UserService) { }
+
+  public ngOnChange(): void {
+    this.xx = this.userService.getUser(this.userId).subscribe((user: UserInterface) => this.user = user);
+  }
+  
+  ngOnDestroy(): void {
+    this.xx.unsubsctibe();
+  }
+  
+}
+
+
+================================
+поиск по имени с использованием debounceTime
+
+	@Component({
+	  selector: 'my-app',
+	  template: `
+	    <div class="row">
+	      <input
+	        type="text"
+	        #userSearchInput
+	        class="form-control"
+	        placeholder="username"
+	      />
+	    </div>
+
+	    <div class="row" *ngIf="isSearching">Searching ...</div>
+
+	    <div class="row">
+	      <div *ngIf="apiResponse.total_count === 0; else elseTemplate">
+	        total_count: {{ apiResponse.total_count }}
+	      </div>
+
+	      <ng-template #elseTemplate>
+	        <div *ngFor="let name of apiResponse.items">
+	          <div>{{ name.login }}</div>
+	          <div>ID: {{ name.id }}</div>
+	          <img src="{{ name.avatar_url }}" width="50" />
+	        </div>
+	      </ng-template>
+	    </div>
+	  `,
+	})
+	export class AppComponent implements OnInit {
+	  @ViewChild('userSearchInput', { static: true })
+	  userSearchInput: ElementRef;
+	  apiResponse: any;
+	  isSearching: boolean;
+
+	  constructor(private httpClient: HttpClient) {
+	    this.isSearching = false;
+	    this.apiResponse = [];
+	  }
+
+	  ngOnInit() {
+	    fromEvent(this.userSearchInput.nativeElement, 'keyup')
+	      .pipe(
+	        map((event: any) => event.target.value),
+	        filter((res: string) => res.trim().length > 2),
+	        debounceTime(1000),
+	        distinctUntilChanged()
+	      )
+	      .subscribe((text: string) => {
+	        this.isSearching = true;
+
+	        this.httpClient
+	          .get('https://api.github.com/search/users?q=' + text)
+	          .subscribe(
+	            (res) => {
+	              console.log('res', res);
+	              this.isSearching = false;
+	              this.apiResponse = res;
+	            },
+	            (err) => {
+	              this.isSearching = false;
+	              console.log('error', err.error.errors, err.error.message);
+	            }
+	          );
+	      });
+	  }
+	}
+
+	https://stackblitz.com/edit/reactive-dumb-components-oew6gv?file=src/app/app.component.ts
+
+--------------------
+
+решение той же проблемы, но без вложенных подписок:
+
+  fromEvent(this.userSearchInput.nativeElement, 'keyup')
+    .pipe(
+      map((event: any) => event.target.value),
+      filter((res: string) => res.trim().length > 2),
+      debounceTime(1000),
+      distinctUntilChanged(),
+      switchMap((text) => {
+        this.isSearching = true;
+        return this.httpClient.get(
+          'https://api.github.com/search/users?q=' + text
+        );
+      })
+    )
+    .subscribe(
+      (res) => {
+        console.log('res', res);
+        this.isSearching = false;
+        this.apiResponse = res;
+      },
+      (err) => {
+        this.isSearching = false;
+        console.log('error', err.error.errors, err.error.message);
+      }
+    );
+
+    https://stackblitz.com/edit/reactive-dumb-components-mkvbbw?file=src/app/app.component.ts
+
+================================
+скопировать массив рекурсивно:
+
+	function arrayClone(arr) {
+	  var copy;
+
+	  if (Array.isArray(arr)) {
+	    copy = arr.slice(0);
+	    for (let i = 0; i < copy.length; i++) {
+	      copy[i] = arrayClone(copy[i]);
+	    }
+	    return copy;
+	  } else {
+	    return arr;
+	  }
+	}
+
+--------------------
+
+	const sheeps = ['🐑', '🐑', '🐑']
+	const cloneSheeps = sheeps.slice()
+
+--------------------
+
+	let a = [1, 2, [5, 6, 7]];
+	var b = Object.assign([], a);
+
+================================
+как заменить rest-оператор при передаче массива параметров в функцию на es5-решение?
+
+	function sandwich(a, b, c) {
+	  console.log(a); // 'a'
+	  console.log(b); // 'b'
+	  console.log(c); // 'c'
+	}
+
+	const food = ['a', 'b', 'c'];
+
+	// Old way
+	sandwich.apply(null, food);
+
+	// ✅ ES6 way
+	sandwich(...food);
+
+
+================================
+написать полифил для forEach
+
+	const arr = [1, 2, 3, , , 10];
+
+	Array.prototype.forEach2 = function (cb) {
+	  for (let i = 0; i <= this.length - 1; i++) {
+	    if (this[i]) {
+	      cb(this[i], i, this);
+	    }
+	  }
+	};
+
+	const cb = (item, index, array) => {
+	  console.log('result', item, index, array);
+	};
+
+	arr.forEach2(cb);
+
+	// https://stackblitz.com/edit/js-hh9ayn?file=index.js
+
+================================
+как при помощи регулярного выражения вытащить innerHTML из определённого тега?
+
+	const str = '<a href="/users/evgenii.shakhov" target="_blank">Евгений Шахов</a></br>';
+	const result = /(?<=\<a\shref=.*?\>).*?(?=\<\/a\>)/.exec(str)[0];
+	console.log(result);
+
+
+================================
+задача:
+	написать форму с полями login и password. эту форму можно будет отправить по адресу /action_page.php. текстовые метки к полям сделать двумя способами. кнопку отправки формы тоже сделать двумя способами.
+
+доп. вопросы:
+	1. как отключить браузерную валидацию.
+	2. как сделать обход фокуса в обратном порядке?
+	3. будет ли отправляться форма, если вынести кнопки сабмита за пределы тега form?
+
+решение:
+	<form action="/action_page.php" method="POST" novalidate>
+	  <label for="f1">login<input type="text" id="f1" tabindex="3" required name="login" /></label>
+	  
+	  <label for="f2">password</label>
+	  <input type="password" id="f2" tabindex="2" required name="password" />
+	  
+	  <br />
+	  <button type="submit" tabindex="1" >submit</button>
+	  <input type="submit" value="send"/>
+	</form>
+
+================================
+================================
+================================
+================================
+================================
+================================
+================================
+================================
+================================
+================================
+================================
+================================
+================================
+================================
+================================
+================================
+================================

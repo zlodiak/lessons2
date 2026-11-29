@@ -1,0 +1,267 @@
+как написать плагин для cordova
+
+====================================
+как отписаться от потока в angular?
+
+1.
+
+	@Component({ selector: 'app-root', template: '' })
+	export class AppComponent implements OnInit, OnDestroy {
+	  private subscription: Subscription;
+
+	  ngOnInit() {
+	    this.subscription = interval(1000).subscribe(x => console.log(x));
+	  }
+
+	  ngOnDestroy() {
+	    this.subscription.unsubscribe(); // Отписка при уничтожении компонента
+	  }
+	}
+
+
+2.
+
+	@Component({ selector: 'app-root', template: '' })
+	export class AppComponent implements OnInit, OnDestroy {
+	  private destroy$ = new Subject<void>();
+
+	  ngOnInit() {
+	    interval(1000)
+	      .pipe(takeUntil(this.destroy$))
+	      .subscribe(x => console.log(x));
+	  }
+
+	  ngOnDestroy() {
+	    this.destroy$.next();
+	    this.destroy$.complete();
+	  }
+	}
+
+
+3.
+
+	first()
+
+
+4.
+
+	take(1)
+
+
+5.
+
+	import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+	@Component({
+	  selector: 'app-example',
+	  template: '<div>Check console</div>'
+	})
+	export class ExampleComponent {
+	  constructor() {
+	    interval(1000)
+	      .pipe(takeUntilDestroyed())
+	      .subscribe(value => console.log(value));
+	  }
+	}
+
+6.
+
+  private subscriptions: Subscription[] = [];
+
+  ngOnInit(): void {
+    const timer1$ = interval(1000).subscribe(val => console.log('Timer 1:', val));
+    this.subscriptions.push(timer1$);
+
+    const timer2$ = interval(2000).subscribe(val => console.log('Timer 2:', val));
+    this.subscriptions.push(timer2$);
+  }
+
+  ngOnDestroy(): void {
+    this.subscriptions.forEach(sub => sub.unsubscribe());
+    this.subscriptions = [];
+  }
+
+
+====================================
+как подписаться на событие ресайза браузера
+
+
+1.
+
+  @HostListener('window:resize', ['$event'])
+  onResize(event: Event): void {
+    const target = event.target as Window;
+    this.windowWidth = target.innerWidth;
+    console.log('Ширина окна:', this.windowWidth);
+  }
+
+
+ 2.
+
+    fromEvent(window, 'resize')
+      .pipe(
+        debounceTime(150),
+        map((event: Event) => (event.target as Window).innerWidth)
+      )
+      .subscribe(width => {
+        this.windowWidth = width;
+      })
+      .add(() => this.destroy$.next());
+
+====================================
+как подписаться на клик по экрану?
+
+1.
+
+  @HostListener('document:click', ['$event'])
+  handleDocumentClick(event: MouseEvent): void {
+    console.log('Клик по документу:', event.target);
+    
+    const modal = document.getElementById('myModal');
+    if (modal && !modal.contains(event.target)) {
+      console.log('Клик вне модального окна, закрываем его');
+    }
+  }
+
+
+
+ 2.
+
+  ngOnInit(): void {
+    fromEvent<MouseEvent>(document, 'click')
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(event => {
+        console.log('Клик по документу через RxJS:', event.clientX, event.clientY);
+      });
+  }
+
+====================================
+как обработать клик вне компонента ангуляр?
+
+1.
+
+	@Component({
+	  selector: 'app-root',
+	  template: `<button (click)="onButtonClick()">Нажми меня</button>`
+	})
+	export class AppComponent {
+	  onButtonClick(): void {
+	    console.log('Клик по кнопке (событие всплыло до document)');
+	  }
+
+	  @HostListener('document:click', ['$event'])
+	  handleDocumentClick(event: MouseEvent): void {
+	    console.log('Клик по документу:', event.target);
+	    const modal = document.getElementById('myModal');
+	    if (modal && !modal.contains(event.target)) {
+	      console.log('Клик вне модального окна, закрываем его');
+	    }
+	  }
+	}
+
+
+2. 
+
+	@Component({
+	  selector: 'app-dropdown',
+	  template: `
+	    <div #dropdownPanel class="dropdown-panel">
+	      <button (click)="toggle()">Меню</button>
+	      <div *ngIf="isOpen">Содержимое меню</div>
+	    </div>
+	  `,
+	  styles: ['.dropdown-panel { border: 1px solid #ccc; padding: 10px; }']
+	})
+	export class DropdownComponent {
+	  isOpen = false;
+
+	  constructor(private elRef: ElementRef) {}
+
+	  toggle(): void {
+	    this.isOpen = !this.isOpen;
+	  }
+
+	  @HostListener('document:click', ['$event'])
+	  handleClickOutside(event: Event): void {
+	    if (this.isOpen && !this.elRef.nativeElement.contains(event.target as Node)) {
+	      this.isOpen = false;
+	    }
+	  }
+	}
+
+	// Важный нюанс: Если внутри вашего компонента есть кнопки, их клики тоже будут всплывать до document. Чтобы кнопка внутри компонента работала корректно, обычно останавливают всплытие события: (click)="toggle(); $event.stopPropagation()"
+
+
+3. 
+
+	вынести предыдущее решение в директиву
+
+		@Directive({
+		  selector: '[appClickOutside]'
+		})
+		export class ClickOutsideDirective {
+		  @Output() appClickOutside = new EventEmitter<Event>();
+
+		  constructor(private elRef: ElementRef) {}
+
+		  @HostListener('document:click', ['$event'])
+		  onDocumentClick(event: Event): void {
+		    if (!this.elRef.nativeElement.contains(event.target as Node)) {
+		      this.appClickOutside.emit(event);
+		    }
+		  }
+		}
+
+====================================
+как получить сумму значений внутри каждого объекта?
+
+	const data = [
+	  { a: 10, b: 20, c: 5 },
+	  { x: 1, y: 2, z: 3 },
+	  { price: 100, tax: 20, discount: 5 }
+	];
+
+	const sumsPerObject = data.map(obj => 
+	  Object.values(obj).reduce((sum, val) => sum + val, 0)
+	);
+
+	console.log(sumsPerObject); // [35, 6, 125]
+
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================
+====================================

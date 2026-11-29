@@ -1,0 +1,1033 @@
+================================
+================================
+================================
+================================
+================================
+================================
+================================
+================================
+================================
+================================
+observable это обёртка на функцией, которая генерирует значения. она отдаёт эти значения многократно.
+
+observer это объект, которым инициализируется observable, он имеет 3 коллбека.
+
+================================
+rxjs это библиотека, которая реализует принципы реактивного программирования для js. то есть система обновляется автоматически при изменении потока данных, это достигается подписками. 
+
+библиотека rxjs основана на взаимодействие объектов observable и объектов observer.
+
+
+const sum = a + b
+console.log(sum)
+теперь если a или b изменится снова, то sum останется прежним. то есть программисту приходится придумывать механизм отследживания изменения. в реактивном программировании такой проблемы нет потому что используется подписка на поток данных.
+
+================================
+в чём отличие merge и concat в rxjs?
+
+================================
+в чём отличие of и from в rxjs?
+
+================================
+в чём отличие subject и observable в rxjs?
+
+================================
+в чём отличие combineLatest и forkJoin в rxjs?
+
+================================
+
+================================
+в чём отличие timer и interval?
+
+================================
+в чём отличие scan и reduce?
+
+	reduce отдаёт результат после завершения потока. 
+	scan отдаёт результат при получении каждого значения потоком.
+
+	var obsScan = Observable.from([1,2,3,4,5,6]);
+    var count1 = obsScan.scan((acc, one) => acc + one, 0);
+    count1.subscribe(x => {
+      console.log('scan shows incremental total', x);
+    });
+
+    var obsReduce = Observable.from([1,2,3,4,5,6]);
+    var count2 = obsReduce.reduce((acc, one) => acc + one, 0);
+    count2.subscribe(x => {
+      console.log('reduce shows only total', x);
+    });
+
+================================
+что делает оператор share?
+
+share() преобразует холодный поток в горячий.
+
+	const endpoint = 'https://hacker-news.firebaseio.com/v0/newstories.json?print=pretty';
+
+	const obs1 = interval(4000).pipe(
+	  switchMap(
+	    () => {
+	      return ajax({
+	        url: endpoint,
+	        responseType: 'json',
+	        method: 'GET',
+	      })
+	    }
+	  ),
+	  pluck('response'),
+	  map(res => res.filter((_, index) => index < 6)),
+	  tap((v) => {
+	    console.log('tap')
+	  }),
+	  share(),
+	)
+
+	obs1.subscribe(v => {
+	  console.log('sib1', v)
+	});
+
+	setTimeout(() => {
+	  obs1.subscribe(v => {
+	    console.log('sub2', v)
+	  });
+	}, 2000);
+
+если бы в этом примере не было оператора share(), то tap срабатывал бы для каждого подписчика. а сейчас тут он срабатывает один раз для обоих подписчиков.
+
+
+================================
+что такой холодные и горячие observables?
+
+холодные потоки производят всю последовательность данных сами. каждому новому подписчику отдаётся новая отдельная последовательность.
+
+	const stream$ = interval(1000);
+
+	stream$.subscribe((d) => {
+	  console.log('first:', d);
+	});
+
+	setTimeout(() => {
+	  stream$.subscribe((d) => {
+	    console.log('second:', d);
+	  });
+	}, 2500);
+
+
+горячие потоки производят последовательность данных не сами, а просто получают их, например, при клике по экрану. горячие потоки отдают каждому новому подписчику одну и ту же последовательность.
+
+	const stream$ = interval(1000).pipe(share());
+
+	stream$.subscribe((d) => {
+	  console.log('first:', d);
+	});
+
+	setTimeout(() => {
+	  stream$.subscribe((d) => {
+	    console.log('second:', d);
+	  });
+	}, 2500);
+
+
+пример с кликом по экрану:
+
+	const stream$ = fromEvent(document.body, 'click');
+
+	stream$.subscribe((d) => {
+	  console.log('first:', d.x);
+	});
+
+	setTimeout(() => {
+	  stream$.subscribe((d) => {
+	    console.log('second:', d.x);
+	  });
+	}, 2500);
+
+
+
+================================
+что такое subject? какие виды subject существуют?
+
+	subject 
+
+		это observable, который может не только отдавать значения, но и принимать. кроме того для каждого нового подписчика он отдаёт не новый поток, а тот же самый.
+
+	behaviourSubject:
+
+		его можно(нужно) инициализировать значением. кроме того каждому новому подписчику он отдаёт предыдущее значение.
+
+		const subject = new BehaviorSubject(0);
+		subject.subscribe(x => console.log(x)); // в консоли: 0
+		subject.next(1); // в консоли: 1
+		subject.next(2); // в консоли: 2
+		subject.subscribe(x => console.log(x)); // в консоли: 2
+		subject.complete();
+
+		если значением не инициализировать, то потребитель получит undefined. но до этого не дойдёт потому что линтер подчеркнёт красным участок кода.
+
+	asyncSubject:
+
+		отдаёт только ПОСЛЕДНЕЕ значение подписчикам после того как перейдёт в статус complete. в вслучае, если произойдёт ошибка, то подписчики получат только информацию об ошибке.
+
+		const subject = new AsyncSubject();
+		subject.subscribe(x => console.log(x));
+		subject.next(1);
+		subject.next(2);
+		subject.complete(); // в консоли: 2
+
+	replaySubject:
+
+		каждому новому подписчику отдаёт все предыдущие значения. причём есть возможность ограничить количество предыдущих значений.
+
+		const subject = new ReplaySubject();
+		subject.subscribe(x => console.log(x));
+		subject.next(1); // в консоли: 1
+		subject.next(2); // в консоли: 2
+		subject.subscribe(x => console.log(x));
+		// в консоли:
+		// 1
+		// 2
+		subject.complete();
+
+
+================================
+================================
+map
+
+	этот оператор работает почти так же как обычный джаваскриптовый map. то есть берёт каждый элемент потока, преобразует его и возвращает тоже поток.
+	в джаваскриптовом map элементы результирующего массива можно получить при помощи синтаксиса квадратных скобок, а в реактивном map элементы результирующего потока можно получить при помощи синтаксиса .subscribe()
+
+		const source = from([1,2,3,4,5,6,7]);
+		const result = source.pipe(map(v => v+1));
+		result.subscribe(v => console.log(v));
+
+================================
+есть два базовых случая:
+	1. когда observable содержит последовательность примитивных значений. в этом случае порядок результатов в блоке подписки представляет из себя просто последовательность значений.
+	2. когда observable содержит observable. в этом случае определить в каком порядке будут выстроены результаты в блоке подписки проблематично
+
+чтобы решить эту проблему существует 4 оператора:
+	concatMap,
+	mergeMap,
+	switchMap,
+	exhaustMap.
+
+если используется concatMap, то порядок результатов будет соответствовать порядку регистрации родительских потоков. то есть сначала будут идти все значения из первого по счёте потока, потом из второго и т.д.
+
+если используется mergeMap, то порядок результатов будет формироваться в зависимости от скорости выполнения любого observable. то есть те, что выполнятся раньше будут ближе к началу, а те что позже - к концу.
+
+если используется switchMap, то observable, который выполняется в настоящий момент, будет отменён, если пришло время выполнения следующего observable.
+
+если используется exhaustMap, то observable, который выполняется в настоящий момент, будет выполнен до конца, а тот, время которого пришло, отменится и никогда не будет выполнен (то есть пропущен).
+
+--------------
+
+const source1$ = of(1, 2);
+const source2$ = of(3, 4);
+merge(source1$, source2$)
+  .pipe(
+    concatMap((value) => {
+      return interval(300).pipe(
+        take(2),
+        map((i) => `${value} -> вложенный ${i}`)
+      );
+    })
+  )
+  .subscribe(console.log);
+
+// 1 -> вложенный 0
+// 1 -> вложенный 1
+// 2 -> вложенный 0
+// 2 -> вложенный 1
+// 3 -> вложенный 0
+// 3 -> вложенный 1
+// 4 -> вложенный 0
+// 4 -> вложенный 1
+
+--------------
+
+const source1$ = interval(1000).pipe(
+  take(2),
+  map((i) => `Источник A: ${i}`)
+);
+
+const source2$ = interval(700).pipe(
+  take(2),
+  map((i) => `Источник B: ${i}`)
+);
+
+merge(source1$, source2$)
+  .pipe(
+    concatMap((value) => {
+      return interval(300).pipe(
+        take(2),
+        map((i) => `${value} -> вложенный ${i}`)
+      );
+    })
+  )
+  .subscribe(console.log);
+
+// Источник B: 0 -> вложенный 0
+// Источник B: 0 -> вложенный 1
+// Источник A: 0 -> вложенный 0
+// Источник A: 0 -> вложенный 1
+// Источник B: 1 -> вложенный 0
+// Источник B: 1 -> вложенный 1
+// Источник A: 1 -> вложенный 0
+// Источник A: 1 -> вложенный 1
+
+
+https://stackblitz.com/edit/rxjs-playground-test-6yzf9mz6?file=index.ts
+
+
+================================
+отличие промиса от observable.
+
+	observable это типизированный объект, который генерирует значения. на него можно подписаться, после этого он начнёт многократно отдавать значения. observable можно отменить, например, при помощи takeUntil(). для использования rxjs нужно подключать библиотеку.
+
+	promise тоже следит за событием, но отдаёт результат только один раз. промис отменить нельзя. промис это нативная конструкция языка
+
+================================
+rxjs common operators
+
+все операторы принимают поток, меняют его внутренности и возвращают изменённый поток чтобы потом можно было на него подписаться при помощи subscribe.
+
+map:
+	преобразует каждый элемент последовательности по определённому правилу.
+
+concat:
+	объединяет потоки последовательно. то есть по мере их регистрации, а не по мере выполнения.
+
+	пример с синхронными потоками:
+
+		concat(
+		  of(1, 2, 3),
+		  of(4, 5, 6),
+		).subscribe(console.log);	// 1, 2, 3, 4, 5, 6
+
+	пример с ансинхронными потоками:
+
+		const first = interval(2500).pipe(take(2));
+		const second = interval(2000).pipe(take(2));
+		const third = interval(1500).pipe(take(2));
+		const fourth = interval(1000).pipe(take(2));
+
+		//emit outputs from one observable
+		const example = rx(
+		  concat(
+		    first.pipe(mapTo('FIRST!')),
+		    second.pipe(mapTo('SECOND!')),
+		    third.pipe(mapTo('THIRD')),
+		    fourth.pipe(mapTo('FOURTH'))
+		  ).pipe(take(8))
+		);
+		//output: "FIRST", "FIRST", "SECOND!", "SECOND", "THIRD!", "THIRD", "FOURTH", "FOURTH"
+		const subscribe = example.subscribe((val) => console.log(val));
+
+
+merge:
+	объединяет потоки по мере их выполнения. последовательность регистрации значения не имеет:
+
+		const first = interval(2500);
+		const second = interval(2000);
+		const third = interval(1500);
+		const fourth = interval(1000);
+
+		//emit outputs from one observable
+		const example = rx(
+		  merge(
+		    first.pipe(mapTo('FIRST!')),
+		    second.pipe(mapTo('SECOND!')),
+		    third.pipe(mapTo('THIRD')),
+		    fourth.pipe(mapTo('FOURTH'))
+		  ).pipe(take(7))
+		);
+		//output: "FOURTH", "THIRD", "SECOND!", "FOURTH", "FIRST!", "THIRD", "FOURTH"
+		const subscribe = example.subscribe((val) => console.log(val));
+
+
+	практический пример: есть индикатор загрузки на странице, которая имеет resolver. требуется скрывать и показывать индикатор. дело в том, что резолвер возвращает не значения, а потоки. эти потоки можно привести к булевому типу и при помощи merge создать объединяющий поток, который будет сигнальным.
+
+	  isLoading$!: Observable<boolean>;
+	  private _showLoaderEvents$!: Observable<boolean>;
+	  private _hideLoaderEvents$!: Observable<boolean>;
+	  constructor(private router: Router) {}
+
+	  ngOnInit(): void {
+	    this._showLoaderEvents$ = this.router.events.pipe(
+	      filter((e) => e instanceof ResolveStart),
+	      mapTo(true)
+	    );
+	    this._hideLoaderEvents$ = this.router.events.pipe(
+	      filter((e) => e instanceof ResolveEnd),
+	      mapTo(false)
+	    );
+	    this.isLoading$ = merge(this._hideLoaderEvents$, this._showLoaderEvents$);
+	  }
+  	
+
+mergeAll:
+	если существует поток, элементами которого являются другие потоки, то этот оператор подписывается на каждый внутренний поток, получает его результат и возвращает только внешний поток, содержащий уже не потоки, а результаты. 
+
+	таким образом этот оператор уменьшает вложенность потоков. порядок результатов внутри потока зависит от порядка в котором разрешилась подписка.
+
+		import { interval } from 'rxjs';
+		import { map, take } from 'rxjs/operators';
+
+		const int$ = interval(1000).pipe(
+		  take(2),
+		  map(int => interval(500).pipe(take(3))
+		);
+		int$.subscribe(console.log);
+		// Observable
+		// Observable
+
+
+		import { interval } from 'rxjs';
+		import { map, take, mergeAll } from 'rxjs/operators';
+
+		const int$ = interval(1000).pipe(
+		  take(2),
+		  map(int => interval(500).pipe(take(3)),
+		  mergeAll()
+		);
+		int$.subscribe(console.log);
+		// values
+
+
+concatAll:
+	 делает то же самое, но порядок результатов в потоке зависит от регистрации, а не от скорости разрешения подписок.
+
+mergeMap:
+	бывает ситуация когда каждый из элементов потока содержит набор потоков. таким образом мы имеем элементы потока верхнего уровня и элементы потока вложенного уровня.
+
+	необходимо все результаты потока второго уровня поместить в один выходной поток. оператор mergeMap делает это причём результаты помещаются в порядке выполнения, а не в порядке регистрации.
+
+	// OuterInterval:   ----o----o----o|
+	//                      |    |    | 
+	// innerInterval_1:     --0--1--2--3|
+	//                           |    |
+	// innerInterval_2:          --0--1--2--3|
+	//                                |
+	// innerInterval_3:               --0--1--2--3|
+	//                  ------0--1-02-1302-13-2--3|	
+
+concatMap:
+	делает то же самое, но результаты попадают в выходной поток строго в порядке очереди регистрации. то есть сначала в него попадут все результаты из первого потока верхнего уровня, потом все результаты из второго птока верхнего уровня и т.д.
+
+switchMap:
+	похож на mergeMap, но при появлении нового потока внутри основного потока отменяет выполняющиеся в данный момент потоки. таким образом актуален всегда только последний внутренний поток.
+
+exhaustMap:
+	то же самое, но делает актуальным только первый поток, а запустившиеся позже отключает и пропускает, то есть они никогда не будут выполнены.
+
+
+================================
+custom pipe. это функция, которая принимает поток, изменяет его и возвращает поток.
+
+создать пользовательский оператор можно двумя способами:
+	1. с использованием pipe второго уровня,
+	2. полностью создав новый поток с тремя коллбеками.
+
+
+1:
+	export function hmm(n: number) {
+	  console.log(n);
+	  return <T>(source$: Observable<T>) => {
+	    return source$.pipe(tap(console.log, console.error));
+	  };
+	}
+	 
+	const source = of('World').pipe(
+	  map((x) => `Hello ${x}!`),
+	  hmm(111)
+	);
+	 
+	source.subscribe();
+
+
+	видно, что hmm это просто функция-обёртка, которая возвращает сам оператор. этото оператор подобен map(x => x + 1). разница только в том, что он принимает поток и обрабатывает его стандартным pipe(tap()).
+
+	при желании в функцию обёртку можно передать аргумент n. в данном примере он передаётся, но не используется.
+
+2:
+	function custom() {
+	  return (src) => {
+	    return new Observable((sub) => {
+	      return src.subscribe({
+	        next(value) {
+	          sub.next(value + '_extra');
+	        },
+	        error(error) {
+	          console.log(error);
+	        },
+	        complete() {
+	          console.log('complete');
+	        },
+	      });
+	    });
+	  };
+	}
+
+	const obs$ = of(1, 2, 3, 4, 5);
+
+	obs$
+	  .pipe(
+	    map((x) => x + '___addition'),
+	    custom()
+	  )
+	  .subscribe(console.log);
+
+
+	  видно, что новый оператор представляет из себя обёртку над new Observable(), в котором происходит: подписка, изменение и next изменённого значения.
+	  
+================================
+чем отличаются merge, mergeAll, mergeMap?
+
+	import { interval, merge } from 'rxjs';
+	import { take } form 'rxjs/operators';
+	const intA$ = interval(750).pipe(take(3));
+	const intB$ = interval(1000).pipe(take(3));
+	merge(intA$, intB$)
+	.subscribe(console.log);
+
+	-------------
+	import { interval } from 'rxjs';
+	import { map, take } from 'rxjs/operators';
+	const int$ = interval(1000).pipe(
+	  take(2),
+	  map(int => interval(500).pipe(take(3))
+	);
+	int$.subscribe(console.log);
+	// Observable
+	// Observable
+
+
+	import { interval } from 'rxjs';
+	import { map, take, mergeAll } from 'rxjs/operators';
+	const int$ = interval(1000).pipe(
+	  take(2),
+	  map(int => interval(500).pipe(take(3)),
+	  mergeAll()
+	);
+	int$.subscribe(console.log);
+
+	-------------
+	import { interval } from 'rxjs';
+	import { take, mergeMap } from 'rxjs/operators';
+	const int$ = interval(1000).pipe(
+	  take(2),
+	  mergeMap(int => interval(500).pipe(take(3))
+	);
+	int$.subscribe(console.log);
+
+================================
+================================
+observable это поставщик данных.
+observer это получатель данных.
+
+  создадим observable
+
+    var observable = Rx.Observable.create(function subscribe(observer) {
+      var id = setInterval(() => {
+        observer.next('hi')
+      }, 1000);
+    });
+
+    здесь важно то, что инстанс класс Observable имеет метод subscribe. этот метод получил аргументом функцию, в теле которой происходит генерация значений при помощи .next().
+
+    теперь когда произойдёт подписка:
+
+      observable.subscribe(console.log)
+
+     то метод subscribe будет запускать один из трёх коллбеков:
+
+       next,
+       error,
+       complete
+
+    , а эти коллбеки будут совершать полезное действие во внешней среде.
+
+================================
+forkJoin 
+  
+  ждёт complete всех внутренних потоков, после этого пакует их последние значения в массив и один раз отправляет результат в блок subscribe. если хотя бы один из потоков завершается с ошибкой, то forkJoin вместо передачи массива с результатами выпадает в блок ошибки.
+
+zip 
+
+  выкидывает упакованные в масиив значения из каждого потока каждый раз как получает по одному значению от КАЖДОГО из внутренних потоков.
+
+combineLatest
+
+  выкидывает упакованные в масиив значения каждый раз как получает значение хотя бы от одного из внутренних потоков. это приводит к тому, что запаковано в выходной массив может быть уже ранее запаковывшееся значение
+
+withLatestFrom
+
+	выкидывает упакованные в масиив значения каждый раз как получает значение из одного определённого потока.
+
+throttleTime
+
+	делит временную шкалу на отметки и отправляет в блок subscribe только те значения, которые генерируются именно на отметке. сгенерированные значения вне отметок не отправляются вблок subscribe.
+
+  этот оператор часто применяется чтобы не отправлять слишком большое количество значений из инпута, в который пользователь часто вводит символы.
+
+    interval(1000)
+      .pipe(throttle((val) => throttleTime(2000)))
+      .subscribe((val) => console.log('тут отправка символов по http', val));
+
+debounceTime
+
+	послекаждого эмита выжидает определённое время, в течение которого невозможен следующий эмит. 
+
+    fromEvent(document, 'click')
+      .pipe(debounceTime(1000))
+      .subscribe((x) => console.log('тут отправка символов по http', x));
+
+debounce 
+
+	— «дождись, пока пользователь перестанет печатать».
+
+throttle 
+
+	— «обновляй не чаще, чем раз в N мс» (скролл, ресайз).      
+
+debounce
+
+	пропускает значение когда observable отработал 
+
+	когда приходит новое значение, то запускается вложенный observable, происходит подписка на вложенный observable. когда из вложенного observable приходит значение или комплит, то значение из внешнего observable проходит дальше. при этом, если во время ожидания внутреннего observable приходит из внешнего новое значение, то старое значение исчезает.
+
+	тут больше: https://indepth.dev/reference/rxjs/operators/debounce
+
+finalize
+
+	это оператор, который вызывает переданный колбэк ровно один раз, когда поток завершается. А завершиться поток может только тремя способами:
+
+	complete() — источник завершил работу нормально
+
+	error() — источник выбросил ошибку
+
+	unsubscribe() — подписчик отписался вручную
+
+	После этого поток считается "мёртвым" — больше ни next, ни error, ни complete не придут.
+
+
+		const source = interval(100).pipe(
+		  finalize(() => console.log('[finalize] Called')),
+		  tap({
+		    next: () => console.log('[next] Called'),
+		    error: () => console.log('[error] Not called'),
+		    complete: () => console.log('[tap complete] Not called')
+		  })
+		);
+		 
+		const sub = source.subscribe({
+		  next: x => console.log(x),
+		  error: noop,
+		  complete: () => console.log('[complete] Not called')
+		});
+		 
+		timer(150).subscribe(() => sub.unsubscribe());
+		 
+		// '[next] Called'
+		// 0
+		// '[finalize] Called'
+
+pairwise
+
+	при каждом новом значении единственного потока упаковывает в массив этой значение и предыдущее. при этом действовать начинает не с первого значения в потоке, а со второго.
+      
+
+distinct()
+
+	выводит набор только уникальных значений из всего потока:
+
+    of(1, 2, 2, 3, 4, 4, 4, 1)
+      .pipe(distinct())
+      .subscribe((value: any) => console.log(value));	// 1 2 3 4
+
+distinctUntilChanged()
+
+	не выводит два и более повторяющихся ПОДРЯД значений	
+
+
+buffer
+
+	берёт два потока и группирует последние значения из первого потока при эмите из второго потока:
+
+		const clicks = fromEvent(document, 'click');
+		const intervalEvents = interval(1000);
+		const buffered = intervalEvents.pipe(buffer(clicks));
+		buffered.subscribe(x => console.log(x));	
+
+delayWhen()
+
+	установка величины задержки для каждого эмита:
+
+    const clicks = fromEvent(button, 'click');
+    const delayedClicks = clicks.pipe(
+      delayWhen(() => interval(Math.random() * 5000))
+    );
+    delayedClicks.subscribe((x) => console.log(x));
+
+endWith()
+
+	эмитит предопределённое значение после комплита
+
+every()
+
+	проверяет на условите все элементы потока:
+
+		 of(1, 2, 3, 4, 5, 6)
+      .pipe(every((x) => x < 5))
+      .subscribe((x) => console.log(x)); // -> false
+
+takeLast(n)
+
+	ждёт комплита и эмитит n последних значений в потоке
+
+
+defer 
+
+	используется для организации тернарного оператора, который формирует условный поток:
+
+		const clicksOrInterval = defer(() => {
+		  return Math.random() > 0.5
+		    ? fromEvent(document, 'click')
+		    : interval(1000);
+		});
+		clicksOrInterval.subscribe(x => console.log(x));	
+
+		подписка произойдёт или на fromEvent или на interval в зависимости от величины Math.random()
+
+
+repeat(n)
+
+	повторяет вывод набора сгенерированных значений n раз:
+
+		const source = of('Repeat message');
+		const result = source.pipe(repeat(3));
+		result.subscribe(x => console.log(x));
+
+toArray
+
+		запаковывает все сгенерированные значения в массив
+
+elementAt(n)
+
+	генерация начинается после пропуска первых n значений:
+
+		const clicks = fromEvent(document, 'click');
+		const result = clicks.pipe(elementAt(2));
+		result.subscribe(x => console.log(x));
+
+		// Results in:
+		// click 1 = nothing
+		// click 2 = nothing
+		// click 3 = MouseEvent object logged to console	
+
+
+================================
+способ вручную выбросить исключение из потока 
+
+	const error$ = throwError(() => new Error('Something went wrong!'));
+
+	error$.subscribe({
+	  next: value => console.log(value),      // Not called
+	  error: error => console.error(error),  // Logs "Error: Something went wrong!"
+	  complete: () => console.log('complete') // Not called
+	});	
+
+================================
+shareReplay(1) vs share()
+
+	это операторы современных версий rxjs, которые пришли на смену устаревшим оператором мультикастинга.
+
+	share()
+
+		создаёт subject, который слушает исходный observable. все новые подписчики получают одно и то же зачение вместо отдельных значений. после того как все подписчики отписываются, то subject тоже отписывается от obsevable.
+
+	shareReplay()
+
+		делает то же самое, но вместо subject использует ReplaySubject. а это значит, что каждый новый подписчмик получает все или несколько предыдущих значений. если передавать агрументом единичку, то shareReplay можно использовать как кеш.
+
+			У shareReplay есть параметр refCount. если он true, то При уходе последнего подписчика кэш сбрасывается. по умолчанию он false. при наличии refCount: true поток снова становится холодным после того как теряет последнего подписчика.
+
+		// Имитация HTTP-запроса
+		const fetchUsers$ = of([
+		  { id: 1, name: 'Alice' },
+		  { id: 2, name: 'Bob' },
+		]).pipe(
+		  tap(() => console.log('🌐 HTTP-запрос выполнен!')),
+		  delay(1000),
+		  shareReplay({ bufferSize: 1, refCount: false }) // 👈 ключевой момент
+		);
+
+		// Первый подписчик — запускает запрос
+		fetchUsers$.subscribe(users => console.log('Компонент A:', users.length));
+
+		// Подписчик приходит через 2 сек — запрос уже завершён
+		setTimeout(() => {
+		  fetchUsers$.subscribe(users => console.log('Компонент B:', users.length));
+		}, 2000);			
+
+
+--------------
+
+	оба этих оператора делают поток горячим, но для новых подписчиков shareReplay(1) сразу отдаёт предыдущее значение.
+
+	например, если имеется поток interval(1000) и действует один из перечисленных выше операторов, то для каждого нового подписчика не начинает тикать interval заново, а тикает один и тот же интервал.
+
+================================
+приведение каждого элемента последовательности к булевому значению и фильтрация по нему
+
+	const number$ = from([null, 2, 1, undefined, 5, false, 6, 7]);
+	number$
+	  .pipe(
+	    filter<number>(Boolean),
+	    filter((n) => n % 2 === 0)
+	  )
+	  .subscribe(console.log);
+	// 2 6
+
+конструктор Boolean() приводит любое значение к типу boolean. в данном примере фильтр отсеивает все неистинные значения
+
+================================
+catchError
+
+	решает какой из трёх коллбеков должен сработать, если в запросе произошла ошибка.
+
+	если произошла ошибка, то не даёт потоку выпасть в error callback. вместо этого catchError эмитит новый обсервабл  и срабатывает коллбек next()
+
+	  ngOnInit() {
+	    this.stateService
+	      .getBeers()
+	      .pipe(catchError(() => of([{ title: 'my default beer' }])))
+	      .subscribe(
+	        (data: Ititles[]) => {
+	          console.log(data);
+	        },
+	        (err) => {
+	          console.log('error', err);	// не сработает
+	        },
+	        () => console.log('done')			// сработает
+	      );
+	  }	
+
+	если catchError возвращает сконструированный объект ошибки, то срабатывает коллбек error, в который предаётся объект ошибки:
+
+	  ngOnInit() {
+	    this.stateService
+	      .getBeers()
+	      .pipe(
+	        catchError(() => {
+	          return throwError(() => new Error('ups something happened'));
+	        })
+	      )
+	      .subscribe(
+	        (data: Ititles[]) => {
+	          console.log(data);
+	        },
+	        (err) => {
+	          console.log('error', err.message);	// сработает и выведет: error ups something happened
+	        },
+	        () => console.log('done')
+	      );
+	  }	
+
+ 	если catchError возвращает EMPTY, то сразу срабатывает complete(). при этом не выбрасывается исключение, но и next-коллбек не срабатывает.
+
+	  ngOnInit() {
+	    this.stateService
+	      .getBeers()
+	      .pipe(
+	        catchError(() => {
+	          return EMPTY;
+	        })
+	      )
+	      .subscribe(
+	        (data: Ititles[]) => {
+	          console.log(data);
+	        },
+	        (err) => {
+	          console.log('error', err.message);
+	        },
+	        () => console.log('done')			// только это сработает и выведет: done
+	      );
+	  } 	
+
+================================
+firstValueFrom instead of toPromise():
+
+	toPromise устарел, его не будет в >=rxJs8
+
+	import { interval, firstValueFrom } from 'rxjs';
+
+	async function execute() {
+	  const source$ = interval(2000);
+	  const firstNumber = await firstValueFrom(source$);
+	  console.log(`The first number is ${firstNumber}`);
+	}
+
+	execute();
+
+	// Expected output:
+	// "The first number is 0"
+
+	демо: https://stackblitz.com/edit/qvv5vg?file=index.ts
+
+
+
+================================
+take(1) vs first() vs single()
+
+	все они завершают поток после принятия первого значения потока.
+
+	но take(1) не выбрасывает исключение, если не пришло ни одного значения, но поток закомплитился. а first() и single() выбрасывают.
+
+	single() также выбрасывает исключение, если пришло более 1 значения. при этом можно передать аргумент, который будет фильтровать приходящие из потока значения.
+
+	first может принимать в качестве аргумента условие, которое отсеивает получаемые значения.
+
+	тут больше: https://upmostly.com/angular/take1-vs-first-vs-single-in-rxjs-angular
+
+
+================================
+timer()
+
+	это аналог setTimeout и setInterval
+
+	если передан один аргумент, то происходит задержка до получения первого значения. затем поток комплитится:
+
+		import { timer } from 'rxjs';
+		const source = timer(3000); // через 3000 мс (3 сек)
+		source.subscribe(val => console.log(val)); // выведет 0
+
+	то есть он является отложенным of() с одним значением.
+
+
+	если передано 2 аргумента, то певое значение эмитится в зависимости от величины первого аргумента. затем значения тоже эмитятся  бесконечно через промежутки, указанные во втором аргументе:
+
+		import { timer } from 'rxjs';
+		// timer(initialDelay, interval)
+		const source = timer(2000, 1000); 
+		source.subscribe(val => console.log(val)); // 0 (через 2с), 1, 2, ... (каждую сек)
+
+
+
+================================
+tap
+
+	 необходим для выполнения сайд-эффекта. при этом важно помнить, что в tap приходит не клон объекта, а оригинальный объект.
+
+		//This will return a user object with the firstName of test. 
+		this.http.get<User>('api/user').pipe(tap(user => { 
+			user.firstName = 'Test';
+		}));
+
+		код выше добавить новое свойство объекту user
+
+================================
+retry
+
+	запускает поток повторно при выбросе исключения:
+
+		const source = interval(1000);
+		const example = source.pipe(
+		  mergeMap(val => {
+		    if (val > 5) {
+		      return throwError('Error!');
+		    }
+		    return of(val);
+		  }),
+		  retry(2)
+		);
+
+		/*
+		  output:
+		  0..1..2..3..4..5..
+		  0..1..2..3..4..5..
+		  0..1..2..3..4..5..
+		  "Error!: Retried 2 times then quit!"
+		*/
+		
+		const subscribe = example.subscribe({
+		  next: val => console.log(val),
+		  error: val => console.log(`${val}: Retried 2 times then quit!`)
+		});
+
+retryWhen
+
+	тоже запускает поток, но когда выполнитеся условие. условием, например, может быть timer(2000), в этом случае задержка будет 2 секунды.
+
+	важно то, что величина задержки устанавливается только один раз. то есть внутри retryWhen функция выполняется только один раз, при этом выбросов ошибки может быть несколько.
+
+	пример, в котором http-запрос сначала отрабатывает с ошибками, но потом без ошибок:
+
+		const http$ = this.http.get<Course[]>('/api/courses');
+
+		http$.pipe(
+		        tap(() => console.log("HTTP request executed")),
+		        map(res => Object.values(res["payload"]) ),
+		        shareReplay(),
+		        retryWhen(errors => {
+		            return errors
+		                    .pipe(
+		                        delayWhen(() => timer(2000)),
+		                        tap(() => console.log('retrying...'))
+		                    );
+		        } )
+		    )
+		    .subscribe(
+		        res => console.log('HTTP response', res),
+		        err => console.log('HTTP Error', err),
+		        () => console.log('HTTP request completed.')
+		    );	
+
+================================
+concatLatestFrom из библиотеки rxjs
+
+		предположительно объединяет несколько потоков, слушает их и выдаёт значение, пришедшее по любому из этих потоков.
+
+================================
+withLatestFrom
+
+	работает с двумя потоками. как только происходит эмит из первого потока, в этот момент берутся актуальные значения из первого и второго потоков
+
+		const clicks = fromEvent(document, 'click');
+		const timer = interval(1000);
+		const result = clicks.pipe(withLatestFrom(timer));
+		result.subscribe(x => console.log(x));
+
+		// result
+		{} 127
+		{} 130
+		{} 240
+
+
+	но этот оператор предполагает, что эмит из второго потока происходит мгновенно. если это не так, то новые эмиты из первого потока будут игнорироваться:
+
+		httpRequest$ = of('result').pipe(delay(2_000));
+		effect$ = this.actions$.pipe(
+		  withLatestFrom(httpRequest$),
+		  tap(([action, result]) => console.log(action, result))
+		);	
+
+	вместо двух может участвовать несколько потоков.
+
+================================
+================================
+================================
+================================
+================================
+================================
+================================
+================================
+================================
+================================
+================================
+================================
+================================
+================================
+
+================================
+================================

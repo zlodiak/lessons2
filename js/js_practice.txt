@@ -1,0 +1,1093 @@
+https://syncfiddle.net/
+https://trycode.pw/
+https://codesandbox.io/
+https://code.yandex-team.ru/
+
+
+
+
+
+// посчитать сумму элементов массива [5, 4, 3, 2, 1]
+
+// способ 1
+// const array = [5, 4, 3, 2, 1];
+// const sum = array.reduce((sum, val) => (sum = sum + val), 0);
+// console.log(sum);
+
+// способ 2
+// const array = [5, 4, 3, 2, 1];
+// let sum = 0;
+// array.forEach((v) => (sum += v));
+// console.log(sum);
+
+// способ 3
+// const array = [5, 4, 3, 2, 1];
+// let sum = 0;
+// for (let i = 0; i < array.length; i++) {
+//   sum += array[i];
+// }
+// console.log(sum);
+
+// способ 4
+// const array = [5, 4, 3, 2, 1];
+// let sum = 0;
+// for (el of array) {
+//   sum += el;
+// }
+// console.log(sum);
+
+===========================
+// написать функцию, которая будет принимать на вход строку и возвращать перевёрнутую строку.
+// const s1 = 'qwe';
+// function f(str) {
+//   // ????????????????????
+// }
+// console.log('s1', s1);
+// console.log('s2', f(s1));
+
+// способ 1
+// const s1 = 'qwe';
+// function f(str) {
+//   return str.split('').reverse().join('');
+// }
+// console.log('s1', s1);
+// console.log('s2', f(s1));
+
+===========================
+// есть два объекта, связанные прототипом. написать функцию, которая выводит свойства только дочернего объекта
+// доп. вопрос1: использовать самовызывающуюся функцию.
+
+// способ 1
+// const obj1 = {
+//   prop1: false,
+// };
+// const obj2 = {
+//   prop2: true,
+//   __proto__: obj1,
+// };
+// function f(obj) {
+//   for (let prop in obj) {
+//     if (obj2.hasOwnProperty(prop)) {
+//       console.log(prop, obj[prop]);
+//     }
+//   }
+// }
+// f(obj2);
+
+// доп1
+// const obj1 = {
+//   prop1: false,
+// };
+
+// const obj2 = {
+//   prop2: true,
+//   __proto__: obj1,
+// };
+
+// (function f(obj) {
+//   for (let prop in obj) {
+//     if (obj2.hasOwnProperty(prop)) {
+//       console.log(prop, obj[prop]);
+//     }
+//   }
+// })(obj2);
+
+===========================
+// написать функцию, которая на вход получает массив, оставляет в этом массиве только уникальные значения и возвращает его.
+// const arr = [1, 2, 3, 2, 4, 4];
+// function f(arr1) {
+//   ??????????????
+// }
+// console.log(f(arr));
+
+// способ1
+// const arr = [1, 2, 3, 2, 4, 4];
+// function f(arr1) {
+//   return [...new Set(arr1)];
+// }
+// console.log(f(arr));
+
+// способ2
+// const arr = [1, 2, 3, 2, 4, 4];
+// const f = (arr1) => [...new Set(arr1)];
+// console.log(f(arr));
+
+===========================
+есть массив объектов. нужно удалить из него объекты с неуникальным значением определённого ключа.
+
+// способ1
+const array = [
+  { name: 'Joe', age: 17 },
+  { name: 'Bob', age: 17 },
+  { name: 'Carl', age: 35 },
+];
+
+const key = 'age';
+
+const arrayUniqueByKey = [
+  ...new Map(array.map((item) => [item[key], item])).values(),
+];
+
+console.log(arrayUniqueByKey);
+
+/*OUTPUT
+       [
+        { "name": "Bob", "age": 17 },
+        { "name": "Carl", "age": 35 }
+       ]
+   */
+
+тут пример: https://stackblitz.com/edit/js-tqkslf?file=index.js
+
+
+
+  
+  const array = [
+    { name: 'Joe', age: 17 },
+    { name: 'Joe', age: 17 },
+    { name: 'Carl', age: 35 },
+  ];
+  
+  const strArr = array.map(item => JSON.stringify(item));
+  const uniqStrSet = new Set(strArr);
+  const uniqStrArr = Array.from(uniqStrSet);
+  const resultArr = uniqStrArr.map(item => JSON.parse(item));
+  
+  console.log(resultArr);
+  
+
+// способ2
+const array = [
+  { name: 'Joe', age: 17 },
+  { name: 'Bob', age: 17 },
+  { name: 'Carl', age: 35 },
+];
+
+const key = 'age';
+
+const filterByKey = <T, K extends keyof T>(arr: T[], key: K): T[] => {
+  const seen = new Set()
+  const result: T[] = []
+  for (let i = 0; i < arr.length; i++) {
+    if(!seen.has(arr[i][key])) {
+      seen.add(arr[i][key])
+      result.push(arr[i])
+    }
+  }
+  
+  return result
+} 
+
+const res = filterByKey(array, 'age')
+console.log(res)
+
+
+
+===========================
+поиск первого индекса элемента в массиве объектов по признаку:
+
+первый способ:
+
+  const arr = [{id: 'a'}, {id: 'b'}, {id: 'c'}];
+  const index = arr.findIndex(object => {
+    return object.id === 'b';
+  });
+  console.log(index); // 👉️ 1
+
+второй способ:
+
+  const arr = [{id: 'a'}, {id: 'b'}, {id: 'c'}];
+  const index = arr.map(object => object.id).indexOf('c');
+  console.log(index); // 👉️ 2
+
+
+
+===========================
+// выделить часть строки 'src_ip' из строки '{table.src_ip}' и вывести результат в консоль
+// const str = '{table.src_ip}';
+// console.log(?????);
+
+первый способ:
+  const str = '{table.src_ip}';
+  const regex = /^{table.(.*)}/i;
+  const res = str.match(regex);
+
+  console.log(res[1]); // src_ip
+  // https://stackblitz.com/edit/js-clpc3v?file=index.js
+
+===========================
+// Найти наибольший и наименьший элемент в массиве, не используя Math.max и Math.min.
+
+//function findMinMax(arr) {
+//  ?????????
+// }
+// const numbers = [5, 1, 3, 9, 12, 6];
+// console.log(findMinMax(numbers));  // result: 1, 12
+
+
+первый способ:
+  function findMinMax(arr) {
+    let min = arr[0];
+    let max = arr[0];
+
+    for (let i = 1; i < arr.length; i++) {
+      const item = arr[i];
+
+      if (item < min) {
+        min = item;
+      } else if (item > max) {
+        max = item;
+      }
+    }
+
+    return `result: ${min}, ${max}`;
+  }
+
+  const numbers = [5, 1, 3, 412, 12, 512];
+  console.log(findMinMax(numbers));
+
+
+===========================
+// Необходимо обработать массив таким образом, чтобы распределить людей по группам городов
+
+  // Данные на вход
+  const people = [
+    {
+      name: 'Alex',
+      city: 'Moscow',
+    },
+    {
+      name: 'Ivan',
+      city: 'Moscow',
+    },
+    {
+      name: 'Joe',
+      city: 'New York'
+    },
+    {
+      name: 'Johan',
+      city: 'Berlin'
+    },
+  ]
+
+  // Данные на выход
+  {
+    'Moscow': [ 'Alex', 'Ivan' ],
+    'New York': 'Joe',
+    'Berlin': 'Johan'
+  }
+
+
+  const groupByCity = (array) => {};
+  console.log(groupByCity(people));
+
+
+первый способ:
+
+  const groupByCity = (array) => {
+    const cities = array.reduce((acc, p) => [...acc, p.city], []);
+    const citiesUnique = [...new Set(cities)];
+    const groups = {};
+
+    citiesUnique.forEach((c) => {
+      const names = array
+        .map((p) => {
+          if (p.city === c) {
+            return p.name;
+          }
+        })
+        .filter((item) => item);
+
+      groups[c] = names;
+    });
+
+    citiesUnique.forEach((c) => {
+      if (groups[c].length === 1) {
+        groups[c] = groups[c][0];
+      }
+    });
+
+    return groups;
+  };
+
+
+второй способ:
+
+  const groupByCity = (array) => {
+    const result = {};
+
+    for (const item of array) {
+      const { city, name } = item;
+
+      if (!result[city]) {
+        result[city] = name;
+      } else if (Array.isArray(result[city])) {
+        result[city].push(name);
+      } else {
+        result[city] = [result[city], name];
+      }
+    }
+
+    return result;
+  };
+
+
+===========================
+// написать функцию, которая проверяла бы является ли слово палиндромом или нет ( слово или текст, одинаково читающееся в обоих направлениях). пробелы и знаки препинания не учитывать. регистр букв тоже не учитывать. палиндром это слово, которое одинаково читаются слева направо и справа налево.
+
+  const words = [
+    `Казак`,
+    `Madam, I'm Adam`,
+    `А в Енисее - синева`,
+    `О, духи, от уборки микробу-то и худо`,
+    `Не палиндром`,
+  ];
+
+  words.forEach((word) => {
+    console.log(poly(word));
+  });
+
+  function poly(word) {
+
+  }
+
+
+первый способ:
+
+  const words = [
+    `Казак`,
+    `Madam, I'm Adam`,
+    `А в Енисее - синева`,
+    `О, духи, от уборки микробу-то и худо`,
+    `Не палиндром`,
+  ];
+
+  words.forEach((word) => {
+    console.log(poly(word));
+  });
+
+  function poly(word) {
+    let isPoly = true;
+    const restrictedSymbols = [
+      '~',
+      '`',
+      '!',
+      '@',
+      '#',
+      '$',
+      '%',
+      '^',
+      '&',
+      '*',
+      '(',
+      ')',
+      '_',
+      '-',
+      '+',
+      '=',
+      ' ',
+      ',',
+      '.',
+      '?',
+      ';',
+      ':',
+    ];
+
+    const wordWithoutSigns = word
+      .replaceAll(/['.,\/#!$%\^&\*;:{}=\-_`~() ]/g, '')
+      .toLowerCase();
+
+    const wordWithoutSignsRevert = wordWithoutSigns.split('').reverse().join('');
+
+    for (let i = 0; i < wordWithoutSigns.length; ++i) {
+      isPoly = wordWithoutSigns[i] === wordWithoutSignsRevert[i];
+    }
+
+    return isPoly;
+  }
+
+второй способ:
+
+  const words = [
+    `Казак`,
+    `Madam, I'm Adam`,
+    `А в Енисее - синева`,
+    `О, духи, от уборки микробу-то и худо`,
+    `Не палиндром`,
+  ];
+
+  words.forEach((word) => {
+    console.log(poly(word));
+  });
+
+  function poly(word) {
+    word = word.toLowerCase();
+    return word === word.split('').reverse().join('');
+  }
+
+
+===========================
+// Проверить, является ли 2 переданных строки анаграммой
+
+  console.log(anagram('finder', 'Friend')); // true
+  console.log(anagram('hello', 'bye')); // false
+
+  function anagram(strA, strB) {}
+
+первый способ:
+
+  console.log(anagram('finder', 'Friend')); // true
+  console.log(anagram('hello', 'bye')); // false
+
+  function anagram(strA, strB) {
+    const aLower = strA.toLowerCase();
+    const bLower = strB.toLowerCase();
+
+    const aStorage = aLower.split('');
+    const bStorage = bLower.split('');
+
+    bStorage.forEach((bLetter) => {
+      const bIndex = aStorage.findIndex((l) => l === bLetter);
+
+      if (bIndex > -1) {
+        aStorage.splice(bIndex, 1);
+      }
+    });
+
+    return !aStorage.length;
+  }
+
+
+второй способ:
+
+  const buildCharObject = str => {
+    const charObj = {}
+    for(let char of str.replace(/[^\w]/g).toLowerCase()) {
+      if (charObj[char]) {
+        charObj[char] = charObj[char] + 1
+      } else {
+        charObj[char] = 1
+      }
+    }
+    return charObj
+  }
+
+
+  const anagram = (strA, strB) => {
+    const aCharObject = buildCharObject(strA)
+    const bCharObject = buildCharObject(strB)
+    
+    console.log(aCharObject)
+    console.log(bCharObject)
+
+    if(Object.keys(aCharObject).length !== Object.keys(bCharObject).length) {
+      return false
+    }
+
+    for(let char in aCharObject) {
+      if(aCharObject[char] !== bCharObject[char]) {
+        return false
+      }
+    }
+
+    return true
+  }
+
+  console.log(anagram('finder', 'Friend'))
+  console.log(anagram('hello', 'bye'))
+
+третий способ:
+
+  var firstWord = 'Логика';
+  var secondWord = 'Иголка';
+
+  console.log(isAnagram(firstWord, secondWord));
+
+  function isAnagram(first, second) {
+    var a = first.toLowerCase();
+    var b = second.toLowerCase();
+
+    a = a.split('').sort().join('');
+    b = b.split('').sort().join('');
+    return a === b;
+  }
+
+четвёртый способ: 
+
+  console.log(anagram('findere', 'Friende')); // true
+  console.log(anagram('hello', 'bye')); // false
+
+  function anagram(strA, strB) {
+      const stack = new Map();
+      
+      for( let i = 0; i < strA.length; i++) {
+        const char = strA[i].toLowerCase();
+        const count = stack.get(char) || 0;
+        stack.set( char, (count + 1));
+      }
+    
+      for( let j = 0; j < strB.length; j++) {
+        const char = strB[j].toLowerCase();
+        const count = stack.get(char) || 0;
+        stack.set( char, (count - 1));
+        if (stack.get(char) < 0) {
+          return false;
+        }
+      }
+    
+      return Array.from(stack.values()).every((count) => count === 0);
+  }
+
+
+===========================
+// реобразовать строку в объект, разделяя свойства по точке.
+
+  const str = 'one.two.three.four.five';
+
+  // RESULT
+  // {
+  //   one: {
+  //     two: {
+  //       three: {
+  //         four: {
+  //           five: {}
+  //         }
+  //       }
+  //     }
+  //   }
+  // }
+
+  toObject(str);
+
+  function toObject(str) {
+
+  }
+
+
+первый способ:
+
+  const str = 'one.two.three.four.five';
+
+  toObject(str);
+
+  function toObject(str) {
+    const values = Object.values(str.split('.'));
+    console.log(values);
+
+    const result = values.reduceRight((acc, val) => {
+      return { [val]: acc };
+    }, {});
+
+    console.log(result);
+  }
+
+
+
+===========================
+// вычислить факториал заданного числа
+
+  function factorial(n) {
+
+  }
+
+  console.log(factorial(5)); // 120
+  console.log(factorial(0)); // 1
+  console.log(factorial(1)); // 1
+  console.log(factorial(10)); // 3628800
+
+
+первый способ:
+
+  function factorial(n) {
+    if (n === 0 || n === 1) {
+      return 1;
+    }
+
+    let result = 1;
+    for (let i = 2; i <= n; i++) {
+      result *= i;
+    }
+
+    return result;
+  }
+
+  console.log(factorial(5)); // 120
+  console.log(factorial(0)); // 1
+  console.log(factorial(1)); // 1
+  console.log(factorial(10)); // 3628800
+
+===========================
+// написать функцию, которая вычисляет число финобаччи для заданного индекса
+
+  function fibonacci(n) {
+  }
+
+  console.log(fibonacci(6)); // 8
+  console.log(fibonacci(10)); // 55
+  console.log(fibonacci(15)); // 610
+  
+
+первый способ:
+
+  function fibonacci(n) {
+    if (n <= 1) {
+      return n;
+    }
+
+    const result = fibonacci(n - 1) + fibonacci(n - 2);
+
+    return result;
+  }
+
+  console.log(fibonacci(6)); // 8
+  console.log(fibonacci(10)); // 55
+  console.log(fibonacci(15)); // 610
+
+
+===========================
+// развернуть вложенные массивы при помощи рекурсии
+
+  const nestedArray = [1, [2, [3, 4], 5], 6];
+  console.log(flattenArray(nestedArray)); // [1, 2, 3, 4, 5, 6]
+
+
+первый способ:
+
+  function flattenArray(arr) {
+    const stack = [...arr];
+    const result = [];
+
+    while (stack.length) {
+      const element = stack.pop();
+      if (Array.isArray(element)) {
+        stack.push(...element);
+      } else {
+        result.unshift(element);
+      }
+    }
+
+    return result;
+  }
+
+  const nestedArray = [1, [2, [3, 4], 5], 6];
+  console.log(flattenArray(nestedArray)); // [1, 2, 3, 4, 5, 6]
+
+===========================
+// реализовать собственный метод map
+
+первый способ:
+
+  const arr = [1, 2, 3];
+
+  Array.prototype.mapCustom = function (f) {
+    let result = [];
+    result = this.map((el) => f(el));
+    return result;
+  };
+
+  const newArr = arr.mapCustom((arg) => arg * 2);
+  console.log(newArr);
+
+
+второй способ:
+
+const arr = [1, 2, 3];
+
+  Array.prototype.mapCustom = function (f) {
+    let result = [];
+    this.forEach((el) => result.push(f(el)));
+    return result;
+  };
+
+  const newArr = arr.mapCustom((arg) => arg * 2);
+  console.log(newArr);
+  
+
+третий способ:
+
+  const arr = [1, 2, 3];
+
+  Array.prototype.mapCustom = function (f) {
+    let result = [];
+
+    for (let i = 0; i < this.length; i++) {
+      result.push(f(this[i]));
+    }
+
+    return result;
+  };
+
+  const newArr = arr.mapCustom((arg) => arg * 2);
+  console.log(newArr);
+
+
+===========================
+// реализовать собственный метод filter
+
+первый способ:
+
+  const arr = new Array(1, 2, 3, 4, 5, 6);
+
+  Array.prototype.filterCustom = function (f) {
+    let result = [];
+
+    for (let i = 0; i < this.length; ++i) {
+      if (f(this[i])) {
+        result.push(this[i]);
+      }
+    }
+
+    return result;
+  };
+
+  const newArr = arr.filterCustom((arg) => arg % 2 === 0);
+
+  console.log(newArr); // [2, 4, 6]
+
+
+===========================
+// реализовать собственный метод reduce
+
+первый способ (без начального значения):
+
+  const arr = new Array(1, 2, 3, 4);
+
+  Array.prototype.reduceCustom = function (f) {
+    let result = this[0];
+
+    for (let i = 1; i < this.length; ++i) {
+      result = f(result, this[i]);
+    }
+
+    return result;
+  };
+
+  const newArr = arr.reduceCustom((acc, item) => acc + item);
+  console.log(newArr); // 10
+
+
+второй способ (с начальным значением):
+
+  const arr = new Array(1, 2, 3, 4);
+
+  Array.prototype.reduceCustom = function (f, init) {
+    let result = init ? init : this[0];
+
+    for (let i = init ? 0 : 1; i < this.length; ++i) {
+      result = f(result, this[i]);
+    }
+
+    return result;
+  };
+
+  const newArr = arr.reduceCustom((acc, item) => acc + item, 5);
+  console.log(newArr); // 15
+
+третий способ (когда начальное значение является объектом):
+
+  const arr = new Array(1, 2, 3, 4);
+
+  Array.prototype.reduceCustom = function (f, init) {
+    let result = init ? init : this[0];
+
+    for (let i = init ? 0 : 1; i < this.length; ++i) {
+      result = f(result, this[i]);
+    }
+
+    return result;
+  };
+
+  const newArr = arr.reduceCustom((acc, item) => {
+    return { ['key_' + item]: acc };
+  }, {});
+  console.log(newArr); // nested structure
+
+
+===========================
+// добавить методы в прототип, которые помогли бы из строки (2).plus(3).minus(1) получить результат: 4
+
+  const r = (2).plus(3).minus(1);
+  console.log(r);
+
+первый способ:
+
+  Number.prototype.plus = function (value) {
+    return this + value;
+  };
+
+  Number.prototype.minus = function (value) {
+    return this - value;
+  };
+
+  const r = (2).plus(3).minus(1);
+  console.log(r);
+
+
+===========================
+// написать функцию, которая проверяет целове ли число ей передано или дробное?
+
+  const a = 5;
+  const b = 8.6;
+
+  function isDecimal(num) {}
+
+  console.log(isDecimal(a));
+  console.log(isDecimal(b));
+
+
+способ первый:
+
+  const a = 5;
+  const b = 8.6;
+
+  function isDecimal(num) {
+    const str = num.toString().split('');
+
+    return !!str.find((s) => s === '.');
+  }
+
+  console.log(isDecimal(a));
+  console.log(isDecimal(b));
+
+
+второй способ:
+
+  const a = 5;
+  const b = 8.6;
+
+  function isDecimal(num) {
+    return num % 1 === 0;
+  }
+
+  console.log(isDecimal(a));
+  console.log(isDecimal(b));
+
+
+третий способ:
+
+  const a = 5;
+  const b = 8.1;
+
+  function isDecimal(num) {
+      return num === Math.ceil(num); 
+  }
+
+  console.log(isDecimal(a));
+  console.log(isDecimal(b));
+
+
+===========================
+// есть массив, в котором каждый элемент повторяется дважды. и есть массив, в котором не каждый элемент повторяется дважды. нужно написать функцию, которая проверяет наличие неповторяющегося дважды элемента
+
+const arrayExample = [1, 2, 3, 4, 1, 2, 3];
+console.log(hasUniqueElement(arrayExample)); // true
+
+const arrayExample2 = [1, 2, 3, 4, 1, 2, 3, 4];
+console.log(hasUniqueElement(arrayExample2)); // false
+
+function hasUniqueElement(arr) {}
+
+первый способ:
+
+  const arrayExample = [1, 2, 3, 4, 1, 2, 3];
+  console.log(hasUniqueElement(arrayExample));
+
+  const arrayExample2 = [1, 2, 3, 4, 1, 2, 3, 4];
+  console.log(hasUniqueElement(arrayExample2));
+
+  function hasUniqueElement(arr) {
+    const dict = {};
+
+    arr.forEach((el) => {
+      if (dict[el]) {
+        dict[el] += 1;
+      } else {
+        dict[el] = 1;
+      }
+    });
+
+    for (let prop in dict) {
+      if (dict[prop] === 1) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+
+
+===========================
+пример функции, которая рекурсивно меняет имя одного из ключей в объекте:
+
+  const replaceKeysInObj = (obj, oldKey, newKey, newObj = {}) => {
+   if (typeof obj !== "object") return obj; 
+   for (let key in obj) {
+      newObj[key === oldKey ? newKey : key] = replaceKeysInObj(obj[key], oldKey, newKey);
+   }
+    return newObj;
+  };
+
+  const obj = { e: { e: "y" }, l: "l", y: "e" };
+  console.log(replaceKeysInObj(obj, "e", "new"));
+
+  const obj2 = { e: { e: "y" }, l: { e: "y" }, y: "e" };
+  console.log(replaceKeysInObj(obj2, "e", "new"));
+
+===========================
+написать функцию, которая будет задерживать выполнение асинхронной функции на 2 секунды.
+
+function delay(ms) {
+  // ????????????????
+}
+
+
+async function withDelay(a) {
+  await delay(2000);
+  return a
+}
+
+withDelay(15).then(console.log)
+// в итоге цифра 15 выводится к консоль спустя 2 секунды
+
+
+
+решение:
+
+  function delay(ms) {
+    return new Promise((resolve, reject) => {
+      setTimeout(resolve, ms);
+    })
+  }
+
+===========================
+===========================
+// Дан массив nums. Переместить все 0 в конец, сохранив порядок ненулевых.
+
+function moveZeroes(nums) {
+  // ???
+}
+
+console.log(moveZeroes([0,1,0,13, 0, 0, 12])) // [ 1, 13, 12, 0, 0, 0, 0 ]
+
+
+
+решение 1:
+
+  function moveZeroes(nums) {
+    let slow = 0;
+    for (let fast = 0; fast < nums.length; fast++) {
+      if (nums[fast] !== 0) {
+        [nums[slow], nums[fast]] = [nums[fast], nums[slow]];
+        slow++;
+      }
+    }
+    return nums;
+  }
+
+  console.log(moveZeroes([0,1,0,13, 0, 0, 12])) // [ 1, 13, 12, 0, 0, 0, 0 ]
+
+
+===========================
+// сформировать массив, в котором сначала идут чётные числа, а затем нечётные
+
+function sortArray(nums) {
+  // ???
+}
+
+console.log(sortArray([3, 1, 2, 4, 6, 8])); // [ 2, 4, 6, 8, 3, 1 ]
+
+решение:
+
+  function sortArray(nums) {
+    let slow = 0;
+
+    for (let fast = 0; fast < nums.length; fast++) {
+      if (nums[fast] % 2 === 0) {
+        [nums[slow], nums[fast]] = [nums[fast], nums[slow]];
+        slow++;
+      }
+    }
+
+    return nums;
+  }
+
+  console.log(sortArray([3, 1, 2, 4, 6, 8])); // [ 2, 4, 6, 8, 3, 1 ]
+
+
+===========================
+// массив состоит из неограниченного числа одинаковых элементов. среди них есть оид н неодинаковый. нужно определить какой из них неодинаковый
+
+function finder(arr) {
+  // ???
+}
+
+console.log(finder([2, 2, 2, 1])); // 1
+console.log(finder([1, 1, 4, 1, 1])); // 4
+
+===========================
+function isValid(s) {
+    // Быстрая проверка: строка нечетной длины не может быть валидной
+    if (s.length % 2 !== 0) return false;
+
+    const stack = [];
+    const bracketsMap = {
+        ')': '(',
+        '}': '{',
+        ']': '['
+    };
+
+    for (let char of s) {
+        // Если скобка закрывающая (есть в ключах объекта)
+        if (char in bracketsMap) {
+            // Достаем последнюю открытую скобку и сверяем
+            if (stack.pop() !== bracketsMap[char]) {
+                return false;
+            }
+        } else {
+            // Если скобка открывающая — кладем в стек
+            stack.push(char);
+        }
+    }
+
+    // Если все скобки закрылись правильно, стек должен быть пустым
+    return stack.length === 0;
+}
+
+// Примеры использования:
+console.log(isValid("[]"));      // true
+console.log(isValid("([{}])"));  // true
+console.log(isValid("[(])"));    // false
+
+
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================
+===========================

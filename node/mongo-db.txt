@@ -1,0 +1,470 @@
+установить глобально пакет mongodb в mint:
+
+	скачать пакет с оф сайта: https://www.mongodb.com/try/download/community
+
+	скачать файл с расширением .deb в любой каталог, например в Загрузки
+
+	зайти в этот каталог и открыть консоль
+
+	sudo dpkg -i mongodb-org-server_8.2.3_amd64.deb 
+
+	проверить запущен ли сервис: sudo systemctl status mongod.service
+ 
+	видно, что не запущен.
+
+	запустить так: sudo systemctl start mongod.service
+
+-------
+
+	установить CLI: sudo dpkg -i mongodb-mongosh_2.6.0_amd64.deb
+
+	запустить cli командой: mongosh
+
+	посмотреть какие БД сейчас существуют: show dbs
+
+	создать  свою БД: use mydb
+
+	так как она пустая, то не будет показываться в списке баз данных
+
+	создалим коллекцию: 
+	db.employees.insertOne({name: 'john doe', age: 30})
+
+	show collections
+
+-------
+
+	установить GUI-клиент: 
+	sudo dpkg -i mongodb-compass_1.49.0_amd64.deb
+
+
+	тут больше: https://www.youtube.com/watch?v=SNgaUYu5o1o
+
+
+=================================================
+запуска mongDb 
+
+	может быть произведён через командную строку  или помещёт в секцию scripts файла package.json:
+
+		{
+		  "name": "sociopath_server",
+		  "version": "1.0.0",
+		  "scripts": {
+		    "start": "systemctl start mongod.service && node app/app.js",
+		    "dev": "systemctl start mongod.service && nodemon app/app.js"
+		  },
+		  "dependencies": {
+		    "cors": "^2.8.5",
+		    "express": "^5.2.1",
+		    "mongodb": "^7.0.0",
+		    "nodemon": "^3.1.11"
+		  }
+		}
+
+=================================================
+подключение к БД из ноды при помощи промисов:
+
+	const MongoClient = require("mongodb").MongoClient;
+	const mongoClient = new MongoClient('mongodb://127.0.0.1:27017/');
+	mongoClient.connect().then(mongoClient => {
+	  console.log("Подключение установлено");
+	  console.log(mongoClient.options.dbName);
+	  mongoClient.close().then(()=>console.log("Подключение закрыто"));
+	});
+
+
+подключение к БД из ноды при помощи async/await:
+
+	const MongoClient = require("mongodb").MongoClient;
+	const mongoClient = new MongoClient('mongodb://127.0.0.1:27017/');
+	async function run() {
+	  try {
+	    await mongoClient.connect();
+	    console.log("Подключение установлено");
+
+	    const db = mongoClient.db("mydb");
+	    const result = await db.command({ ping: 1 });
+	    console.log(result);
+	    console.log("Сервер пингуется"); 
+	    
+	    const collection = db.collection("employees");
+	    const count = await collection.countDocuments();
+	    console.log(`В коллекции employees ${count} документов`);
+	  } catch (err) {
+	    console.error(err);
+	  } finally {
+	    await mongoClient.close();
+	    console.log("Подключение закрыто");
+	  }
+	}
+	run().catch(console.error);
+
+		Для выполнения диагностических команд типа пинга объект базы данных Db предоставляет метод command
+
+		итак, при работы с БД можно выделить следующие этапы:
+
+			1. подключение к серверу БД
+			2. подключение к БД 
+			2. подключеине к коллекции(аналог таблицы в релиционной БД) - массив объектов
+			3. чтение документа(json) - объект
+
+=================================================
+формат BSON
+
+	используется в mongoDB для хранения данных. 
+
+	размер документа ограничивается 16МБ.
+
+	каждый документ представляет собой BSON-файл. при этом набор ключей не зафиксирован жёстко, при этом по ключам может храниться информация с различной структурой. поддерживается вложенность.
+
+	каждый документ изначально содержит уникальный идентификатор _id, который можно переопределить явно.
+
+	если требуется хранить двоичные данные, то используются 2 коллекции. в первой хранится имя файла и метаинформация, а вов второй содержимое файла, разбитое на части.
+
+=================================================
+запись данных:
+
+  try {
+    await mongoClient.connect();
+    console.log("Подключение установлено");
+
+    const db = mongoClient.db("mydb");
+
+    const collection = db.collection('logger');
+    const logString = { "enter_test": `User entered at ${Date()}` };
+
+    const res = await collection.insertOne(logString); // insertMany
+    console.log(res);
+  }
+
+=================================================
+получение данных:
+
+  try {
+    await mongoClient.connect();
+    console.log("Подключение установлено");
+
+    const db = mongoClient.db("mydb");
+
+    const collection = db.collection('logger');
+    console.log('collection', collection);
+
+    const res = await collection.find().toArray();
+    console.log(res);
+  }
+
+  	можно обращаться и по индексу, например [0]
+
+-----
+
+	фильтрация при поиске:
+
+	    try {
+	        await mongoClient.connect();
+	        const db = mongoClient.db("usersdb");
+	        const collection = db.collection("users");
+	        const results = await collection.find({name: "Tom"}).toArray();
+	        console.log(results);
+	         
+	    }
+
+	    	можно фильтровать по нескольким критериям
+
+=================================================
+удаление документа(ов):
+
+    try {
+        await mongoClient.connect();
+        const db = mongoClient.db("usersdb");
+        const collection = db.collection("users");
+        const result = await collection.deleteOne({name: "Bob"});	// это фильтр по котрому нужно удаить
+        console.log(result);
+         
+    }
+
+    	deleteMany() работает аналогичным образом, только удаляет все документы, которые соответствуют фильтру.
+
+    	findOneAndDelete() удаляет один документ по определенному критерию, но по сравнению с методом deleteOne() он позволяет получить удаленный документ:
+
+удаление коллекции:
+
+    try {
+        await mongoClient.connect();
+        const db = mongoClient.db("usersdb");
+        const collection = db.collection("users");
+        const result = await collection.drop();	// Результатом метода drop является булевое значение.
+        console.log(result);    // true|false
+         
+    }
+
+=================================================
+обновление документа(ов):
+
+	updateOne: обновляет один документ, который соответствует критерию фильтрации, и возвращает информацию об операции обновления
+
+	updateMany: обновляет все документы, которые соответствуют критерию фильтрации, и возвращает информацию об операции обновления
+
+	findOneAndUpdate: обновляет один документ, который соответствует критерию фильтрации, и возвращает обновленный документ
+
+
+		допустим, после обновления мы хотим получать не старое, а новое состояние измененного документа:
+
+		    try {
+		        await mongoClient.connect();
+		        const db = mongoClient.db("usersdb");
+		        const collection = db.collection("users");
+		        const result = await collection.findOneAndUpdate({name: "Bob"}, { $set: {name: "Sam"}}, { returnDocument: "after" });
+		        console.log(result);
+		         
+		    }
+
+=================================================
+в реальном приложении на основе Express подключение к коллекции происходит один раз:
+
+	const express = require("express");
+	const MongoClient = require("mongodb").MongoClient;
+	const objectId = require("mongodb").ObjectId;
+	      
+	const app = express();
+	app.use(express.static("public"));  // статические файлы будут в папке public
+	app.use(express.json());        // подключаем автоматический парсинг json
+	    
+	const mongoClient = new MongoClient("mongodb://127.0.0.1:27017/");
+	   
+	(async () => {
+	     try {
+	        await mongoClient.connect();
+	        app.locals.collection = mongoClient.db("usersdb").collection("users");
+	        app.listen(3000);
+	        console.log("Сервер ожидает подключения...");
+	    }catch(err) {
+	        return console.log(err);
+	    } 
+	})();
+	   
+	app.get("/api/users", async(req, res) => {...}
+
+	// прослушиваем прерывание работы программы (ctrl-c)
+	process.on("SIGINT", async() => {
+	    await mongoClient.close();
+	    console.log("Приложение завершило работу");
+	    process.exit();
+	});
+
+=================================================
+mongoose
+
+	это ORM для mongoDB. то есть прослойка, которая позволяет при помощи синтаксиса объектов конструировать низкоуровневые запросы к БД.
+
+	const mongoose = require("mongoose");
+	const Schema = mongoose.Schema;
+
+	// схема это аналог коллекции. это чертёж коллекции.
+	const userScheme = new Schema({
+	    name: String,
+	    age: Number
+	});
+	const User = mongoose.model("User", userScheme);
+	// объект это аналог документа. это проект заполненного документа. чтобы он из проекта превратился в реальность его нужно закоммитить при помощи save()
+	const user = new User({ name: "qwe"});
+
+	async function run() {
+	  try {
+	    await mongoose.connect("mongodb://127.0.0.1:27017/mydb");
+	    await user.save();
+	    console.log("Сохранен объект", user);
+	  } catch (err) {
+	    console.error(err);
+	  } finally {
+	    await mongoose.disconnect();
+	    console.log("Подключение закрыто");
+	  }
+	}
+	run().catch(console.error);	
+
+
+=================================================
+допускается в качества схемы указывать объект со вложенной структурой:
+
+	const userScheme = new Schema({
+	    name: String,
+	    age: Number,
+	    company: {
+	        name: String,
+	        employee: [String], // тип - массив строк
+	        date: Date
+	    }
+	});		
+
+
+можно указывать значения по умолчанию:
+
+	const userScheme = new Schema({
+	    name: {
+	        type: String,
+	        default: "NoName"
+	    },
+	    age: {
+	        type: Number,
+	        default: 22
+	    }
+	});		
+
+в схеме используется валидация:
+
+	const userScheme = new Schema({
+	    name: {
+	        type: String,
+	        required: true,
+	        minlength:3,
+	        maxlength:20
+	    },
+	    age: {
+	        type: Number,
+	        required: true,
+	        min: 1,
+	        max:100
+	    }
+	});		
+
+существует поле, отвечающее за версионирование:
+
+	__v
+
+	его можно отключить
+
+=================================================
+альтернативная команда для добавления записи:
+
+	const user = await User.create({name: "Sam", age: 28})
+
+	при этом не требуется коммитить при помощи save()
+
+=================================================
+получение данных из БД средствами mongoose:
+
+	const mongoose = require("mongoose");
+	const Schema = mongoose.Schema;
+	   
+	const userScheme = new Schema({name: String, age: Number});
+	const User = mongoose.model("User", userScheme);
+	 
+	async function main() {
+	 
+	    await mongoose.connect("mongodb://127.0.0.1:27017/usersdb");
+	     
+	    // получаем все объекты из БД
+	    const users = await User.find({});
+	    console.log(users);
+	}
+	main().catch(console.log).finally(async()=>await mongoose.disconnect());
+
+	// Если в качестве критерия фильтрации передаются пустые фигурные скобки ({}), то возвращаются все объекты
+
+
+=================================================
+удаление данных средствами mongoose:
+
+    // удаляем все объекты из БД, у которых age=41
+    const result = await User.deleteMany({age:41});
+
+=================================================
+изменение данных из БД средствами mongoose:
+
+    // У всех документов изменяем значение поля name с "Tom" на "Tom Smith"
+    const result = await User.updateOne({name: "Tom"}, {name: "Tom Smith"})
+
+    // Первый параметр метода - критерий фильтрации. В данном случае мы находим всех пользователей, у которых имя "Tom". А второй параметр описывает, что и как надо изменить. 
+
+=================================================
+обновление данных по id средствами mongoose:
+
+	const id = "6377ce352461051cdc78252a";
+	const user = await User.findByIdAndUpdate(id, {name: "Sam", age: 25});
+	console.log("Обновленный объект", user);
+
+	// Первый параметр метода - значения для поля _id у обновляемого документа, а второй - набор новых значений для полей объекта. 
+
+=================================================
+подключение 
+
+	к БД асинхронно по своей природе, а обработка роутов синхронна. поэтому обработка роутов будет отрабатывать бстрее чем осуществилось подключение. таким образом, если обработчик роута обращается к БД, то получим ошибку потому что подключение ещё не произошло.
+
+	чтобы исправить эту проблему используется следующий паттерн:
+
+		// file connect.js
+		const mongoose = require("mongoose");
+
+		const connectDB = async (url) => {
+		  try {
+		    await mongoose.connect(url);
+		    console.log("MongoDB connected successfully!");
+		  } catch (error) {
+		    console.error("MongoDB connection error:", error);
+		    process.exit(1);
+		  }
+		};
+
+		module.exports = connectDB;
+
+
+		// file app.js
+		const connectDB = require("./db/connect-db");
+		const port = 3000
+		const mongoUrl = 'mongodb://127.0.0.1:27017/sociopath';
+
+		const startServer = async () => {
+		  try {
+		    await connectDB(mongoUrl);
+		    app.listen(port, () => {
+		      console.log(`Server is running on port ${port}`);
+		    });
+		  } catch (error) {
+		    console.error(error);
+		  }
+		};
+		startServer();
+
+		app.get('/welcome', async (req, res) => {
+		  const users = await User.find({});
+		  console.log(users);
+		  console.log('Hello World!')
+		  res.json({
+		    "qwe": 123
+		  });
+		})
+
+	суть его в том, что слушание на порту 3000 начинается строго после того как подключение к БД произошло.
+
+
+=================================================
+сделать множественную выборку по свойству:
+
+	User.find({ propName: { $in: [1, 2, 3] } });
+
+	вариант с определённым набором полей вместо полного объекта:
+
+	    await User.find(
+	      { id: { $in: [1, 2, 3] } },
+	      { _id: 0, login: 1 }
+	    );	
+
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================
+=================================================

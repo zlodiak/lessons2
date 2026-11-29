@@ -1,0 +1,235 @@
+
+'use strict'
+const obj = {
+  name: 'Alice',
+  greet() {
+    console.log(this.name);		// undefined.name = undefined
+  }
+};
+
+const fn = obj.greet;
+fn(); // undefined.name = undefined
+obj.greet(); // 'Alice'
+
+=============================================
+const obj = {
+  name: 'Alice',
+  greet() {
+    console.log(this.name);		// window.name = ''
+  }
+};
+
+const fn = obj.greet;
+fn(); // window.name = ''
+obj.greet(); // 'Alice'
+
+=============================================
+'use strict'
+function foo() {
+  console.log(this);
+}
+foo(); // undefined
+
+=============================================
+function foo() {
+  console.log(this);
+}
+foo(); // window
+
+=============================================
+
+const counter = {
+  count: 0,
+  start() {
+    setInterval(function () {
+      this.count++;
+      console.log(this.count);
+    }, 1000);
+  }
+};
+counter.start(); // NaN
+
+
+
+способы исправить:
+
+const counter = {
+  count: 0,
+  start() {
+    setInterval(() => {
+      this.count++;
+      console.log(this.count);
+    }, 1000);
+  }
+};
+counter.start(); // 1 2 3 4 .... это происходит потому что лексическим окружением для стрелочной функции является  объект counter
+
+-------------
+
+const counter = {
+  count: 0,
+  start() {
+    const self = this; // сохранили ссылку на объект counter
+    setInterval(function () {
+      self.count++; // обращаемся к внешней переменной
+      console.log(self.count); // 1, 2, 3...
+    }, 1000);
+  }
+};
+counter.start(); // 1 2 3 4 .... // self будет искаться во внешней области видимости
+
+--------
+
+const counter = {
+  count: 0,
+  start() {
+    function increment() {
+      this.count++;
+      console.log(this.count);
+    }
+    setInterval(increment.bind(this), 1000); // "прибили" контекст counter к функции increment
+  }
+};
+counter.start(); // 1 2 3 4 .... // bind привязывает контекст
+
+=============================================
+const user = {
+  name: 'Charlie',
+  friends: ['Ann', 'Ben'],
+  printFriends() {
+    this.friends.forEach(function (f) {		// эта функция вызывается в контексте window
+      console.log(this.name, 'дружит с', f); // this.name === undefined
+    });
+  }
+};
+user.printFriends();
+
+'' 'дружит с' 'Ann'
+'' 'дружит с' 'Ben'
+
+
+
+------------
+
+исправить можно так
+
+const user = {
+  name: 'Charlie',
+  friends: ['Ann', 'Ben'],
+  printFriends() {
+    const self = this; // сохраняем ссылку на объект user
+    this.friends.forEach(function (f) {
+      console.log(self.name, 'дружит с', f); // используем self
+    });
+  }
+};
+user.printFriends();
+
+--------------
+
+const user = {
+  name: 'Charlie',
+  friends: ['Ann', 'Ben'],
+  printFriends() {
+    this.friends.forEach(function (f) {
+      console.log(this.name, 'дружит с', f);
+    }, this); // <-- передали текущий this сюда
+  }
+};
+
+----------------
+
+const user = {
+  name: 'Charlie',
+  friends: ['Ann', 'Ben'],
+  printFriends() {
+    this.friends.forEach(f => {
+      console.log(this.name, 'дружит с', f); // this берется из printFriends
+    });
+  }
+};
+
+----------------
+
+const user = {
+  name: 'Charlie',
+  friends: ['Ann', 'Ben'],
+  printFriends() {
+    this.friends.forEach(function (f) {
+      console.log(this.name, 'дружит с', f);
+    }.bind(this)); // создаем копию функции с привязанным this
+  }
+};
+
+
+=============================================
+const button = {
+  label: 'Click me',
+  handleClick() {
+    console.log(this.label);
+  }
+};
+document.querySelector('button')
+  .addEventListener('click', button.handleClick); // undefined
+
+здесь button.handleClick передаётся в web-api, а там он приравниевается к переменной и контекст теряется.
+теперь this указывает на html-button-элемент, а не на объект button
+
+---------
+
+решить можно через привязку bind() или через замену функции на стрелочную.
+
+также годится решение через self:
+
+document.querySelector('button')
+  .addEventListener('click', function() {
+    const self = button; // сохраняем ссылку
+    self.handleClick(); 
+  });
+
+
+=============================================
+const obj = {
+  value: 42,
+  getValue: () => this.value
+};
+console.log(obj.getValue()); // undefined потому что у window нет свойства value
+
+
+=============================================
+
+const obj = {
+  value: 42,
+  getValue() {
+    return () => this.value;
+  }
+};
+console.log(obj.getValue()()); // 42 потому что стрелочная функция прописана внутри функции getValue.
+
+
+=============================================
+=============================================
+=============================================
+=============================================
+=============================================
+=============================================
+=============================================
+=============================================
+=============================================
+=============================================
+=============================================
+=============================================
+=============================================
+=============================================
+=============================================
+=============================================
+=============================================
+=============================================
+=============================================
+=============================================
+=============================================
+=============================================
+=============================================
+=============================================
+=============================================
+=============================================
