@@ -1,109 +1,280 @@
-установка redis в windows11:
+организация авторизации при помощи JWT. без белого листа refreshTokens
 
-	1. установить UI-клиент
+	бекенд поднят на основе express. работает на порте 3000. 
 
-	2. из cmd выполнить загрузку образа (займёт время):
+	список ендпоинтов в порядке:
 
-	 	docker run --name my-redis -p 6379:6379 -d redis
+		- обработка CORS
 
-	 3. Проверьте, что контейнер запустился
+		- GET /auth/me : получение объекта пользователя для отображения
 
-	 	docker ps 
+		- POST /login : получение логина и пароля, и возвращаение accessToken в localStorage + refreshToken в cookies
 
-	 	или просто псмотреть страницу containers в ui-клиенте
+		- POST /refresh-token для получения обновлённой пары токенов
 
-	 4. Проверьте сам Redis:
+		- POST /logout для удаления refreshToken из cookies
 
-	 	docker exec -it my-redis redis-cli ping
+		- проверка accessToken. если ок, то доступны нижние обработчики
 
-	 	Если в ответ выведет PONG, значит база полностью готова к работе.
-
-	 5. общение nodejs-приложения с redis:
-
-	 	По умолчанию Redis внутри контейнера слушает порт 6379, а конкретный адрес для подключения зависит от того, где именно запущено ваше Node.js приложение. чаще всего localhost
-
-	 	при использовании библиотеки ioredis без параметров предполагает использование домена приложения и хоста 6379 без пароля
-
-	 	Чтобы подключить Redis на другом хосте/порту::
-
-	 		const redis = new Redis('redis://user:password@other-host:6380/1');
-
-
-
-============================
-установка refreshToken в cookies после запроса авторизации:
-
-	на стороне express настроить CORS с указанием конкретного хоста в Allow-Origin и Allow-Credentials: true. 
-
-	это необходимо потому что запрос с фронта будет отправляться со свойством запроса withCredentials: true, котрое означает, что браузер не будет игнорировать Set-Cookie в кросс-доменном ответе в кроссдоменном ответе.
-
-	app.use((req, res, next) => {
-	  res.setHeader('Access-Control-Allow-Origin', process.env.HOST);
-	  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS');
-	  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-	  res.setHeader('Access-Control-Allow-Credentials', 'true');
-
-	  if (req.method === 'OPTIONS') {
-	    return res.sendStatus(204);
-	  }
-
-	  next();
-	});	
+		- GET /area1 возвращает json защищённой страницы
 
 	-----------------------------
-	на стороне фронта сделать форму и повесить обработчик на её отправку. обработчик будет отправлять запрос с логином и паролем.
+	поднять ongoDB:
+
+		установить mongoDB в ОС
+
+		утсановить mongoDB compass чтобы видеть структуру и содержимое БД		
+
+		в приложение установить и импортировать mongoose чтобы использовать как ORM
+
+		внизу app.js подключиться к БД из ORM так:
+
+			async function startServer() {
+			  try {
+			    await mongoose.connect(process.env.MONGO_URI);
+			    console.log('Подключено к MongoDB');
+
+			    app.listen(PORT, () => {
+			      console.log(`Сервер запущен на порту ${process.env.MONGO_PORT}`);
+			    });
+			  } catch (err) {
+			    console.error('Ошибка подключения к MongoDB:', err);
+			    process.exit(1);
+			  }
+			}
+			startServer();		
+
+		заполнить БД начальными данными нескольких пользователей при помощи скрипта:
+
+			node seed-users.js		
+			
+			объекты пользователей такие:
+
+				const plainUsers = [
+			      { login: 'admin', password: 'admin123', role: 'admin' },
+			      { login: 'editor', password: 'edit123', role: 'editor' },
+			      { login: 'viewer', password: 'view123', role: 'viewer' }
+			    ];
+
+		пример использования ORM:
+
+			const user = await User.findOne({ login });		
+
+	-----------------------------
+	CORS разрешает запросы с хоста фронтенда:
+
+		app.use((req, res, next) => {
+		  res.setHeader('Access-Control-Allow-Origin', process.env.HOST);
+		  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS');
+		  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+		  res.setHeader('Access-Control-Allow-Credentials', 'true');
+
+		  if (req.method === 'OPTIONS') {
+		    return res.sendStatus(204);
+		  }
+
+		  next();
+		});	
+
+	-----------------------------
+	на фронте создать страницу с формой авторизации. форма будет отправлять логин/пароль по POST /login обязательно с withCredentials: true так ка кфронт и бек располагаются на разных хостах.
+
+	в подписке на этот запрос нужно помещать пришедший accessToken в localStorage. а refreshToken сам попаддёь в cookies.
+
+	также в ответе приходит объект пользователя. его нужно отправить в BehaviourSubject сервиса пользователя и обновлять  в шаблоне при помощи asyncPipe.
+
+	-----------------------------
+	/login проверяет логин/пароль и возвращает пару токенов:
+
+		app.post("/login", async (req, res) => {
+		  try {
+		    const { login, password } = req.body;
+
+		    const user = await User.findOne({ login });
+		    if (!user) {
+		      return res.status(401).json({ message: 'Неверный логин или пароль' });
+		    }
+
+		    const isMatch = await bcrypt.compare(password, user.passwordHash);
+		    if (!isMatch) {
+		      return res.status(401).json({ message: 'Неверный логин или пароль' });
+		    }
+
+		    const { accessToken, refreshToken } = generateTokens({
+		      userId: user._id.toString(),
+		      role: user.role
+		    });
+
+		    res
+		      .cookie('refreshToken', refreshToken, {
+		        httpOnly: true,
+		        maxAge: 7 * 24 * 60 * 60 * 1000,
+		        sameSite: process.env.SAME_SITE
+		      })
+		      .status(200)
+		      .type('json')
+		      .send({
+		        accessToken,
+		        user: {
+		          login: user.login,
+		          role: user.role
+		        }
+		      });
+		  } catch (err) {
+		    console.error(err);
+		    res.status(500).json({ message: 'Ошибка сервера' });
+		  }
+		});	
+
+	-----------------------------
+	после этого пользователь может ходить по зпщищённым страницам потому что перед каждый защищённым middleware отрабатывает middleware проверки accessToken:
+
+		  const authHeader = req.headers.authorization;
+		  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+		    return res.status(401).json({ message: 'Заголовок Authorization не предоставлен или неверный формат' });
+		  }
+
+		  const token = authHeader.slice(7);
+		  if (!token || token === 'undefined') {
+		    return res.status(401).json({ message: 'Отсутствует accessToken' });
+		  }
+
+		  try {
+		    const decodedAccessToken = jwt.verify(token, process.env.SECRET_ACCESS);
+		    if (decodedAccessToken.exp && decodedAccessToken.exp < Math.floor(Date.now() / 1000)) {
+		      return res.status(401).json({ message: 'Время жизни accessToken истекло' });
+		    }
+
+		    req.user = decodedAccessToken;
+		    
+		    next();
+		  } catch(e) {
+		    res.status(401).type('json').send({ message: 'no access because fake accessToken' + e });
+		  }	
+
+		  ыидно, что в случае неуспеха позвращается статус401
+
+	-----------------------------
+	на фронте статус 401 ловится в интерцепторе:
+
+	    const token = this.authService.getAccessToken();
+
+	    const authReq = token
+	      ? addToken(req, token)
+	      : req;
+
+	    return next.handle(authReq).pipe(
+	      catchError((error: HttpErrorResponse) => {
+	        if (error.status === 401) {
+	          if (!isRefreshing) {
+	            isRefreshing = true;
+	            refreshTokenSubject.next(null);
+
+	            return this.authService.refreshToken().pipe(
+	              switchMap((tokens) => {
+	                isRefreshing = false;
+	                localStorage.setItem('accessToken', tokens.accessToken);
+	                refreshTokenSubject.next(tokens.accessToken);
+	                const clonedRequest = authReq.clone({
+	                  setHeaders: { Authorization: `Bearer ${tokens.accessToken}` }
+	                });
+	                return next.handle(clonedRequest);
+	              }),
+	              catchError((err) => {
+	                isRefreshing = false;
+	                refreshTokenSubject.next(null);
+	                this.authService.logout();
+	                return throwError(() => err);
+	              })
+	            );
+	          } else {
+	            return refreshTokenSubject.pipe(
+	              filter((token) => token !== null),
+	              take(1),
+	              switchMap((token) => {
+	                const clonedRequest = authReq.clone({
+	                  setHeaders: { Authorization: `Bearer ${token!}` }
+	                });
+	                return next.handle(clonedRequest);
+	              })
+	            );
+	          }
+	        }
+	        return throwError(() => error);
+	      })
+	    );	
+
+	    видно, что если статус 401, то происходит попытка обновить пару токенов.
+
+	-----------------------------
+	вот middleware обновления пары токенов:
+
+	  try {
+	    const refreshToken_ = req.cookies.refreshToken;
+	    console.log('refreshToken_', refreshToken_);
+	    if (!refreshToken_) {
+	      return res.status(401).json({ message: 'Refresh токен отсутствует' });
+	    }
+
+	    const decodedRefresh = jwt.verify(refreshToken_, process.env.SECRET_REFRESH);
+	    if (decodedRefresh.exp && decodedRefresh.exp < Math.floor(Date.now() / 1000)) {
+	      return res.status(401).json({ message: 'Время жизни refresh токена истекло' });
+	    }
+
+	    const user = { userId: decodedRefresh.userId, role: decodedRefresh.role };
+	    const { accessToken, refreshToken } = generateTokens(user);
+
+	    return res
+	      .cookie('refreshToken', refreshToken, {
+	        httpOnly: true,
+	        maxAge: 7 * 24 * 60 * 60 * 1000,
+	        sameSite: process.env.SAME_SITE
+	      })    
+	      .status(200)    
+	      .json({ accessToken });    
+	  } catch(e) {
+	    return res.status(403).json({ message: 'Невалидный или истёкший refresh токен' });
+	  }	
+
+	-----------------------------
+	на фронте /auth/me срабатывает при инициализации приложения:
+
+	    provideAppInitializer(() => {
+	      const auth = inject(AuthService);
+	      return firstValueFrom(auth.initialize());
+	    }),
+
+	 и при успешной авторизации:
 
 	  onSubmit(): void {
+	    this.submitAttempt = true;
+
 	    if (this.authForm.valid) {
-	      this.http.post<{ accessToken: string; refreshToken: string }>(
+	      this.http.post<TokenResponse>(
 	        'http://localhost:3000/login', 
 	        this.authForm.value,
 	        { withCredentials: true }
 	      )
 	      .subscribe({
 	        next: (response) => {
+	          console.log('auth response:', response);
 	          localStorage.setItem('accessToken', response.accessToken);
+	          if (response.user) {
+	            this.authService.setUser(response.user);
+	          }
+	        },
+	        error: (error) => {
+	          console.error('Registration error:', error);
+	        },
+	        complete: () => {
+	          this.authForm.reset();
+	          this.submitAttempt = false;
 	        }
 	      });
 	    }
-	  }	
+	  }	 
 
-	  важно отправлять этот запрос со свойством withCredentials: true. это свойство, а не заголовок. 
 
-	  свойство withCredentials само по себе никуда не отправляется — оно работает только на стороне браузера и разрешает принимать/отправлять куки.
-
-	  Если withCredentials: true, браузер прикрепит текущие куки к исходящему запросу, а также сохранит новые куки из заголовка Set-Cookie, если сервер пришлёт их в ответе. Это правило касается исключительно кросс-доменных запросов.
-
-	  в результате запроса из формы accessToken запишется в localStorage, а refreshToken - в cookies
-
-	-----------------------------
-	на стороне сервера есть такой обработчик ендпоинта:
-
-	app.post("/login", (req, res) => {
-	  console.log('user', user);
-	  if (req.body.login === '1' && req.body.password === '2') {
-	    const { accessToken, refreshToken } = generateTokens(user);
-	    res
-	      .cookie('refreshToken', refreshToken, {
-	        httpOnly: true,
-	        maxAge: 7 * 24 * 60 * 60 * 1000,
-	        sameSite: process.env.SAME_SITE // lax or none
-	      })    
-	      .status(200)
-	      .type('json')
-	      .send({ accessToken });
-	  } else {
-	    res.status(404).send('auth NOT ok');
-	  }
-	});	
-
-	-----------------------------
-	-----------------------------
-	-----------------------------
-	-----------------------------
-	-----------------------------
-	-----------------------------
-	-----------------------------
 	-----------------------------
 	-----------------------------
 	-----------------------------
