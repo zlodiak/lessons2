@@ -1,0 +1,138 @@
+observer
+
+	это паттерн, в котором источник имеет массив подписчиков и рассылал бы им сигналы. подписчики могу самомстоятельно добавляться в тот массив или удаляться из него.
+
+	в nodejs можно класс унаследовать от EventEmitter и тем самым сделат его источником:
+
+		class OrderService extends EventEmitter {
+		  constructor() {
+		    super();
+		  }
+		  async createOrder(orderData) {
+		    this.emit('order:creating', orderData);
+		  }
+		}	
+
+	с другой стороны можно подписать на него любое количество слушателей:
+
+		class EmailNotifier {
+		  constructor() {
+		    orderService.on('order:created', (order) => console.log(order));
+		  }
+		}
+
+	то есть в этом паттерне используется связь один-ко-многим
+
+
+===========================================
+chain of responsibility
+
+	это паттерн, который проводит значения через набор функций-обработчиков. используется в express для реализации концепции middlewares. 
+
+		function process(data, chain) {
+			let result = null;
+			for (let i = 0; i < chain.length; i++) {
+				result = chain[i](data);
+			}	
+		}
+
+		const chain = [
+			(data) => {
+				if (typeof data === 'number') {
+					console.log('number');
+				}
+			},
+			(data) => {
+				if (typeof data === 'string') {
+					console.log('string');
+				}
+			}	
+		];
+
+		process(1, chain);
+		process('1', chain);
+
+	классический паттерн прирывается после первого совпадения
+
+===========================================
+singleton
+
+	паттерн, который возвращает единственный экземпляр класса всем потребителям через глобальную точку доступа. в контексе nodejs такая точка реализуется через import/require.
+
+	// db.js
+	class Database {
+	  constructor() {
+	    console.log('Подключение к БД установлено');
+	  }
+	  query(sql) {
+	    return `Результат для: ${sql}`;
+	  }
+	}
+	export const db = new Database();
+
+	// app.js
+	import { db } from './db.js';
+	export function getUser(id) {
+	  return db.query(`SELECT * FROM users WHERE id = ${id}`);
+	}
+
+	так как после первого импорта модуль кешируется, то при импорте в других файлах он будет браться их кеша. главное не смешивать от файла к файлу commonJS и ESmodules.
+
+	если паттерн используется в чистом js, то кеш может не сработать для:
+
+		import './db.js?v=1', а другой import './db.js?v=2'	
+
+		потому что в кеше значение лежит по ключу из path+queryParams
+
+	вообще, любая прослойка для БД состоит из:
+
+		1. инструмента подключения/отключения 
+		2. инструмента отправки запросов
+
+===========================================
+decorator
+
+	это добавление свойств объекту без изменения исходного объекта
+
+		class User {
+		  constructor(name) {
+		    this.name = name;
+		  }
+		  getInfo() {
+		    return `Пользователь: ${this.name}`;
+		  }
+		}
+
+		class CityUserDecorator {
+		  constructor(user, city) {
+		    this.user = user; 
+		    this.city = city;
+		  }
+		  getInfo() {
+		  	new Logger().log('некто получил инфо');
+		    return `${this.user.getInfo()}, город: ${this.city}`;
+		  }
+		}
+
+		const user = new User('Sergey');
+		const decoratedUser = new CityUserDecorator(user, 'Saransk');
+		console.log(user.getInfo()); 
+		console.log(decoratedUser.getInfo());
+
+		далее возможно в зависимости от текущих прав приравнять user = new CityUserDecorator(user, 'Saransk');
+
+
+===========================================
+===========================================
+===========================================
+===========================================
+===========================================
+===========================================
+===========================================
+===========================================
+===========================================
+===========================================
+===========================================
+===========================================
+===========================================
+===========================================
