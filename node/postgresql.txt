@@ -130,6 +130,38 @@ prisma это ORM
 
 
 ============================================
+чтобы замерить скорость операций в таблице users сгенерируем 200 тыс пользователей. и попробуем через dbeaver сделать выборку.
+
+этот запрос, выполненный в dbeaver, показывает время выпонения:
+
+  EXPLAIN (ANALYZE, BUFFERS)
+  SELECT id, login, role_id, created_at
+  FROM users
+  WHERE created_at >= NOW() - INTERVAL '1 day';
+
+создадим индекс для колонки, по котрой искали createdAt:
+
+  model User {
+    id           Int      @id @default(autoincrement())
+    login        String   @unique
+    passwordHash String   @map("password_hash")
+    roleId       Int      @map("role_id")
+    role         Role     @relation(fields: [roleId], references: [id])
+    createdAt    DateTime @default(now()) @map("created_at")
+    disabled     Boolean  @default(false)
+
+    @@index([createdAt])
+    @@map("users")
+  }
+
+если опять запустить тот же запрос, то можно увидеть, что время выполнения уменьшилось.
+
+итак, в анализе запроса есть следующаяч полезная информация:
+
+  (Seq Scan / Index Scan),
+  execution time
+
+
 ============================================
 ============================================
 ============================================
